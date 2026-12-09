@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#07101d" />
+<title>隐私政策 · 经络穴位</title>
+<style>
+  :root {
+    --bg: #07101d;
+    --panel: #0d1b2c;
+    --line: rgba(120, 180, 230, .22);
+    --text: #dceaf7;
+    --muted: #8fa8bf;
+    --accent: #5ee0c0;
+    --gold: #ffd34d;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 50% -10%, #14304d 0, var(--bg) 55%) fixed;
+    color: var(--text);
+    font: 15px/1.8 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    padding: 24px 18px calc(40px + env(safe-area-inset-bottom));
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  .top {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 22px;
+  }
+  .seal {
+    width: 44px; height: 44px; flex: 0 0 44px;
+    display: grid; place-items: center;
+    border: 1px solid rgba(94, 224, 192, .55);
+    border-radius: 12px;
+    color: var(--accent);
+    font-size: 22px; font-weight: 700;
+    background: rgba(94, 224, 192, .08);
+    box-shadow: 0 0 24px rgba(94, 224, 192, .12) inset;
+  }
+  h1 { margin: 0; font-size: 20px; letter-spacing: .06em; }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .card {
+    background: linear-gradient(180deg, rgba(17, 36, 57, .92), rgba(10, 22, 36, .92));
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px 18px;
+    margin: 0 0 14px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .28);
+  }
+  h2 {
+    margin: 0 0 10px; font-size: 16px; color: #fff;
+    padding-left: 10px; border-left: 3px solid var(--accent);
+  }
+  p { margin: 8px 0; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 5px 0; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(94, 224, 192, .35); }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+  th { background: rgba(94, 224, 192, .08); color: #fff; font-weight: 600; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .warn {
+    border: 1px solid rgba(255, 211, 77, .38);
+    background: rgba(255, 211, 77, .06);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin: 10px 0;
+  }
+  .todo { color: var(--gold); }
+  .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+  .back {
+    display: inline-block; margin: 8px 0 18px; padding: 9px 16px;
+    border: 1px solid rgba(94, 224, 192, .45); border-radius: 10px;
+    color: var(--accent); background: rgba(94, 224, 192, .06);
+    cursor: pointer; font: inherit;
+  }
+  code { color: var(--gold); font-size: 13px; }
+  html.embed .back { display: none; }
+  html.embed body { padding-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="seal">经</div>
+    <div>
+      <h1>隐私政策</h1>
+      <p class="sub">经络穴位 · 人体经络穴位 3D 图谱</p>
+    </div>
+  </div>
+
+  <button class="back" type="button" onclick="history.length > 1 ? history.back() : location.href='index.html'">← 返回应用</button>
+
+  <div class="card">
+    <h2>一、适用范围</h2>
+    <p>本政策适用于「经络穴位」（Android 包名 <code>com.xueweibiao.atlas</code>，以下简称“本应用”）。本应用是一款中医经络穴位学习与参考工具，提供 3D 人体、穴位定位、经脉循行、课程与养生提醒等功能。</p>
+    <p>开发者：<span class="todo">XueweiBiao（个人开发者）</span></p>
+    <p>联系渠道：应用商店详情页的「开发者联系」入口；我们会在收到反馈后尽快回复。</p>
+  </div>
+
+  <div class="card">
+    <h2>二、我们收集哪些信息</h2>
+    <p><b>本应用不收集、不上传任何个人信息。</b></p>
+    <ul>
+      <li>没有账号系统，不需要手机号、微信、邮箱或身份证。</li>
+      <li>没有广告、统计、推送、崩溃上报等第三方 SDK。</li>
+      <li>不会读取通讯录、位置、相机、麦克风、照片、设备标识（IMEI / OAID / Android ID / MAC）等信息。</li>
+      <li>应用内的 3D 模型、穴位数据、课程内容全部随安装包提供，不需要联网获取。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>三、权限说明</h2>
+    <p>本应用只申请与功能直接相关的权限。通知权限不会在首次启动时申请，只会在你主动打开「提醒」开关或点击「申请权限」时弹出系统授权框。</p>
+    <table>
+      <tr><th>权限</th><th>用途</th><th>如何关闭</th></tr>
+      <tr>
+        <td>通知<br><span class="muted">POST_NOTIFICATIONS</span></td>
+        <td>发送你主动开启的时辰、节气、每日一课提醒。</td>
+        <td>关闭「通知总开关」，或在系统设置中撤销通知权限。</td>
+      </tr>
+      <tr>
+        <td>开机自启<br><span class="muted">RECEIVE_BOOT_COMPLETED</span></td>
+        <td>手机重启后，恢复你此前设置的本地提醒；不会在后台拉起界面。</td>
+        <td>关闭提醒后不再排程；也可在系统「自启动管理」中关闭。</td>
+      </tr>
+      <tr>
+        <td>唤醒锁<br><span class="muted">WAKE_LOCK</span></td>
+        <td>保证已排程的本地提醒尽量按时触发。</td>
+        <td>随提醒开关一同生效/失效。</td>
+      </tr>
+      <tr>
+        <td>网络<br><span class="muted">INTERNET</span></td>
+        <td>用于系统 WebView 加载安装包内的页面资源；本应用不向服务器上传任何数据。</td>
+        <td>系统级权限，应用本身不发起数据上传。</td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>四、本地存储</h2>
+    <p>本应用会在你的设备本地保存以下内容，用于提供连续的学习体验：</p>
+    <ul>
+      <li>学习进度、已通关课程、错题本、连续学习天数；</li>
+      <li>提醒开关、提醒时段、静音等设置；</li>
+      <li>本地诊断日志（最近的操作与报错，最多 80 条），仅用于你主动复制反馈问题。</li>
+    </ul>
+    <p>上述内容保存在应用私有目录的 <code>localStorage</code> 中，<b>不会自动上传</b>。你可以在「设置 → 学习数据 → 清除」中删除学习进度；卸载应用会删除全部本地数据。</p>
+    <p class="muted">提示：Android 系统备份功能可能由操作系统将应用数据纳入本机/云备份，这由系统设置控制，不属于本应用的上传行为。若你不需要，可在系统备份设置中关闭本应用备份。</p>
+  </div>
+
+  <div class="card">
+    <h2>五、第三方组件与内容许可</h2>
+    <p>本应用使用了以下开源组件，它们不收集个人信息：</p>
+    <ul>
+      <li>Capacitor（MIT）：Android 应用运行壳；</li>
+      <li>three.js r128（MIT）：3D 渲染；</li>
+      <li>Capacitor Local Notifications（MIT）：本地定时提醒。</li>
+    </ul>
+    <p>3D 人体模型与穴位坐标来自 Acu361、Z-Anatomy / BodyParts3D，按 <b>CC BY-SA 4.0</b> 许可使用；应用内「设置 → 关于与来源 → 许可说明」保留了完整署名、修改说明与许可链接。相关许可是内容版权要求，不涉及个人信息收集。</p>
+  </div>
+
+  <div class="card">
+    <h2>六、外部链接</h2>
+    <p>应用内「脉诊」页面可能提供国家标准全文公开系统（openstd.samr.gov.cn）等外部链接。点击后会跳出本应用，进入系统浏览器或对应网站；外部网站的信息处理适用其自己的隐私政策，本应用无法控制。</p>
+  </div>
+
+  <div class="card">
+    <h2>七、未成年人保护</h2>
+    <p>本应用内容为中医经络穴位与传统文化学习资料，适合在监护人指导下使用。本应用不收集任何未成年人个人信息，也不提供账号、社交、支付或个性化推荐功能。</p>
+  </div>
+
+  <div class="card">
+    <h2>八、免责声明</h2>
+    <div class="warn">
+      <p><b>本应用仅供中医经络穴位学习与参考，不构成医疗诊断、治疗建议或处方，不能替代专业医师诊疗。</b>穴位定位、功效、主治与养生内容来自传统理论与教材通行资料；针刺、艾灸、放血等操作请由具备资质的医师进行。如有身体不适，请及时就医。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>九、你的权利</h2>
+    <ul>
+      <li><b>查看：</b>本政策可随时在应用「设置 → 关于 → 隐私政策」中打开。</li>
+      <li><b>删除：</b>「设置 → 学习数据 → 清除」可删除学习进度；卸载应用可删除全部本地数据。</li>
+      <li><b>撤回同意：</b>「设置 → 关于 → 隐私政策 → 撤回同意」会清除同意标记，下次启动重新询问。</li>
+      <li><b>投诉/咨询：</b>可通过应用商店的开发者联系入口与我们联系。</li>
+    </ul>
+    <p>由于本应用不收集个人信息、没有账号系统，因此不存在账号注销流程；卸载即视为终止使用并删除本地数据。</p>
+  </div>
+
+  <div class="card">
+    <h2>十、政策更新</h2>
+    <p>如果应用功能、权限或第三方组件发生变化，我们会更新本政策并在应用内提示。重大变更会重新征得你的同意。建议你定期查看本页面。</p>
+    <p class="muted">生效日期：2026-12-09<br>最近更新：2026-12-09</p>
+  </div>
+
+  <p class="foot">© 2026 经络穴位 · 本页面可离线打开，也可通过公开 URL 访问</p>
+</main>
+<script>
+  if (location.search.indexOf('embed=1') !== -1) document.documentElement.classList.add('embed');
+</script>
+</body>
+</html>

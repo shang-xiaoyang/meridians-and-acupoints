@@ -1,0 +1,1202 @@
+/* =========================================================
+   首页 / 课程 / 设置 / 定时提醒
+   —— 网页与安卓 APP 共用：网页用 Notification API + 页面内提醒，
+      APP 内走 @capacitor/local-notifications（原生定时，关掉页面也能弹）
+   —— 学习进度、错题、设置全部存 localStorage
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const pad = n => (n < 10 ? '0' + n : '' + n);
+  const W = window.WUXING;
+  const A = window.ALMANAC;
+  const C = window.COURSE;
+
+  const KEY = 'xwb.app.v1';
+  const CONSENT_KEY = 'xwb_privacy_consent_v1';
+  const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+  /* ---------------- 设置与进度 ---------------- */
+  const DEFAULTS = {
+    notify: { enabled: true, shichen: true, term: true, study: true, silent: false, studyHour: 20 },
+    hours: { 5: true, 7: true, 9: true, 11: true, 13: true, 15: true, 17: true, 19: true, 21: true },
+    progress: { done: {}, quiz: {}, wrong: {}, streak: 0, lastDay: '' }
+  };
+  const S = {
+    notify: Object.assign({}, DEFAULTS.notify),
+    hours: Object.assign({}, DEFAULTS.hours),
+    progress: JSON.parse(JSON.stringify(DEFAULTS.progress))
+  };
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s.notify) Object.assign(S.notify, s.notify);
+      if (s.hours) Object.assign(S.hours, s.hours);
+      if (s.progress) Object.assign(S.progress, s.progress);
+    }
+  } catch (e) { /* 存储损坏时用默认值 */ }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 隐私模式下忽略 */ }
+  }
+
+  function dayKey(d) {
+    const x = d || new Date();
+    return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate());
+  }
+  const todayKey = () => dayKey(new Date());
+
+  /* 连续天数：今天已记过就不重复，昨天记过则 +1，否则从 1 开始 */
+  function bumpStreak() {
+    const t = todayKey();
+    if (S.progress.lastDay === t) return;
+    const y = dayKey(new Date(Date.now() - 86400000));
+    S.progress.streak = S.progress.lastDay === y ? (S.progress.streak || 0) + 1 : 1;
+    S.progress.lastDay = t;
+  }
+
+  /* ---------------- 通知封装 ---------------- */
+  /* 渠道 id：静音与响铃必须分开建（Android 渠道创建后不可改声音） */
+  const chan = base => base + (S.notify.silent ? '_silent' : '');
+
+  async function setupChannels() {
+    if (!isNative()) return;
+    const { LocalNotifications } = window.Capacitor.Plugins;
+    if (!LocalNotifications.createChannel) return;
+    const defs = [
+      ['shichen', '时辰提醒', '气血流注与当令经脉养生要点'],
+      ['term', '节气提醒', '二十四节气养生提示'],
+      ['study', '学习提醒', '每日一课与复习']
+    ];
+    for (const [id, name, description] of defs) {
+      for (const silent of [false, true]) {
+        try {
+          await LocalNotifications.createChannel({
+            id: id + (silent ? '_silent' : ''),
+            name: silent ? name + '（静音）' : name,
+            description,
+            importance: silent ? 2 : 3,
+            visibility: 1,
+            lights: !silent,
+            vibration: !silent,
+            useDefaultSound: !silent,
+            useDefaultVibrate: !silent
+          });
+        } catch (e) { console.warn('[notify] channel', id, e); }
+      }
+    }
+  }
+
+  const Notify = {
+    async ensurePermission() {
+      if (isNative()) {
+        const { LocalNotifications } = window.Capacitor.Plugins;
+        const st = await LocalNotifications.checkPermissions();
+        if (st.display === 'granted') return true;
+        const req = await LocalNotifications.requestPermissions();
+        return req.display === 'granted';
+      }
+      if (!('Notification' in window)) return false;
+      if (Notification.permission === 'granted') return true;
+      if (Notification.permission === 'denied') return false;
+      return (await Notification.requestPermission()) === 'granted';
+    },
+
+    /* 立即发一条（测试 / 网页在前台时） */
+    async now(title, body, tag) {
+      if (isNative()) {
+        const { LocalNotifications } = window.Capacitor.Plugins;
+        const id = Math.floor(Date.now() % 2000000000);
+        await LocalNotifications.schedule({
+          notifications: [{
+            id, title, body,
+            channelId: chan(tag === 'term' ? 'term' : tag === 'study' ? 'study' : 'shichen'),
+            schedule: { at: new Date(Date.now() + 1500) },
+            smallIcon: 'ic_stat_acupoint'
+          }]
+        });
+        return;
+      }
+      if ('Notification' in window && Notification.permission === 'granted' && !document.hidden) {
+        // 网页在前台时系统通知常被折叠，直接用页面内提醒条
+        pageToast(title, body);
+        return;
+      }
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(title, { body, tag });
+      } else {
+        pageToast(title, body);
+      }
+    },
+
+    /* 重建全部定时（APP 内）：9 个时辰点 + 节气 + 学习提醒 */
+    async reschedule() {
+      if (!isNative()) return { mode: 'web', count: 0 };
+      const { LocalNotifications } = window.Capacitor.Plugins;
+      await setupChannels();
+      try {
+        const pending = await LocalNotifications.getPending();
+        if (pending && pending.notifications && pending.notifications.length) {
+          await LocalNotifications.cancel({ notifications: pending.notifications });
+        }
+      } catch (e) { /* 老版本无 getPending：同 id 会被覆盖 */ }
+
+      const list = [];
+      if (S.notify.enabled && S.notify.shichen) {
+        for (const h of A.REMIND_HOURS) {
+          if (!S.hours[h]) continue;
+          const s = A.shichenAt(h, W);
+          list.push({
+            id: 100 + h,
+            title: `${s.zhi}时 · ${s.name}`,
+            body: s.tip,
+            channelId: chan('shichen'),
+            smallIcon: 'ic_stat_acupoint',
+            schedule: { on: { hour: h, minute: 0 }, repeats: true, allowWhileIdle: true }
+          });
+        }
+      }
+      if (S.notify.enabled && S.notify.term) {
+        const y = new Date().getFullYear();
+        const now = new Date();
+        const upcoming = A.termsInYear(y).concat(A.termsInYear(y + 1))
+          .map(t => ({ t, at: new Date(t.date.getFullYear(), t.date.getMonth(), t.date.getDate(), 8, 0, 0) }))
+          .filter(x => x.at > now)
+          .slice(0, 26);
+        upcoming.forEach(({ t, at }, i) => {
+          const info = A.termInfo(t.name);
+          list.push({
+            id: 300 + i,
+            title: `${t.name} · 节气养生`,
+            body: `${info.acts ? info.acts[0] : ''} ${info.eat ? '饮食：' + info.eat : ''}`.trim(),
+            channelId: chan('term'),
+            smallIcon: 'ic_stat_acupoint',
+            schedule: { at, allowWhileIdle: true }
+          });
+        });
+      }
+      if (S.notify.enabled && S.notify.study) {
+        // 每日一课的内容每天不同，所以按天排 90 条（用重复闹钟会导致内容停在排程当天）
+        const now = new Date();
+        for (let d = 0; d < 90; d++) {
+          const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, S.notify.studyHour, 30, 0);
+          if (at <= now) continue;
+          const lesson = C.lessonForDate(at);
+          list.push({
+            id: 900 + d,
+            title: '今日一课',
+            body: `${lesson.title} —— 5 个穴位，5 道小题`,
+            channelId: chan('study'),
+            smallIcon: 'ic_stat_acupoint',
+            schedule: { at, allowWhileIdle: true }
+          });
+        }
+      }
+      if (!list.length) return { mode: 'native', count: 0 };
+      const res = await LocalNotifications.schedule({ notifications: list });
+      return { mode: 'native', count: list.length, ids: (res && res.notifications ? res.notifications.map(n => n.id) : []) };
+    }
+  };
+
+  /* 页面内提醒条 */
+  let toastTimer = null;
+  function pageToast(title, body) {
+    let el = $('shell-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'shell-toast';
+      el.className = 'shell-toast';
+      el.innerHTML = '<b></b><span></span><i>×</i>';
+      el.querySelector('i').onclick = () => { el.hidden = true; };
+      document.body.appendChild(el);
+    }
+    el.querySelector('b').textContent = title;
+    el.querySelector('span').textContent = body;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 9000);
+  }
+
+  /* 网页版：页面打开时按时提醒（系统通知或页内条） */
+  const fired = {};
+  function fireOnce(key, title, body, tag) {
+    if (fired[key]) return;
+    fired[key] = true;
+    Notify.now(title, body, tag);
+  }
+  function webTick() {
+    if (isNative() || !S.notify.enabled) return;
+    const d = new Date();
+    const h = d.getHours();
+    const m = d.getMinutes();
+    const dk = dayKey(d);
+    if (m === 0 && S.hours[h] && S.notify.shichen) {
+      const s = A.shichenAt(h, W);
+      fireOnce('sc:' + dk + ':' + h, `${s.zhi}时 · ${s.name}`, s.tip, 'shichen');
+    }
+    if (m === 0 && h === 8 && S.notify.term) {
+      const t = A.currentTerm(d);
+      if (t.isTermDay) {
+        const info = A.termInfo(t.current.name);
+        fireOnce('term:' + dk, `${t.current.name} · 节气养生`, (info.acts || []).join('；'), 'term');
+      }
+    }
+    if (m === 30 && h === S.notify.studyHour && S.notify.study) {
+      const lesson = C.lessonForDate(d);
+      fireOnce('study:' + dk, '今日一课', `${lesson.title} —— 5 个穴位，5 道小题`, 'study');
+    }
+  }
+
+  /* ---------------- 知识弹层：统一开关 / 导航 ---------------- */
+  const KN_NAMES = { pulse: '脉诊', classics: '经典', wuxing: '五行' };
+
+  function closeModalById(kind) {
+    const id = kind === 'pulse' ? 'pulse-modal' : kind === 'pulse-wave' ? 'pulse-wave-modal'
+      : kind === 'classics' ? 'classics-modal' : 'wx-modal';
+    const m = $(id);
+    if (m) m.hidden = true;
+    if (kind === 'pulse' && window.PULSE_UI) return window.PULSE_UI.close();
+    if (kind === 'classics' && window.CLASSICS_UI) return window.CLASSICS_UI.close();
+    if (kind === 'wuxing' && window.WUXING_UI) return window.WUXING_UI.close();
+    if (kind === 'pulse-wave' && window.PULSE_UI) return window.PULSE_UI.closeWave();
+  }
+
+  function closeKnowledgePanels() {
+    ['wx-modal', 'pulse-modal', 'pulse-wave-modal', 'classics-modal'].forEach(id => {
+      const m = $(id);
+      if (!m || m.hidden) return;
+      if (id === 'wx-modal') closeModalById('wuxing');
+      else if (id === 'pulse-modal') closeModalById('pulse');
+      else if (id === 'pulse-wave-modal') closeModalById('pulse-wave');
+      else if (id === 'classics-modal') closeModalById('classics');
+      else m.hidden = true;
+    });
+    markKnowledge(null);
+  }
+
+  function closeKnMenus() {
+    document.querySelectorAll('.kn-menu').forEach(m => { m.hidden = true; });
+    document.querySelectorAll('[data-kn-menu]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  }
+
+  function markKnowledge(kind) {
+    // 知识入口已常驻为 3D 上方的三张卡片：高亮当前板块
+    document.querySelectorAll('.kn-card').forEach(b =>
+      b.classList.toggle('active', !!kind && b.dataset.kn === kind));
+    closeKnMenus();
+  }
+
+  function openKnowledge(kind, tab) {
+    closeKnowledgePanels();
+    let ok = false;
+    if (kind === 'pulse' && window.PULSE_UI) {
+      window.PULSE_UI.open(tab || 'gb'); ok = true;
+    } else if (kind === 'classics' && window.CLASSICS_UI) {
+      window.CLASSICS_UI.open(tab || 'seasons'); ok = true;
+    } else if (kind === 'wuxing' && window.WUXING_UI) {
+      window.WUXING_UI.open(tab || 'shichen'); ok = true;
+    }
+    if (ok) markKnowledge(kind);
+    else pageToast('内容尚未就绪', '3D 与知识数据加载完成后再试一次');
+  }
+
+  function resetKnowledge(modal) {
+    if (!modal) return;
+    if (modal.id === 'wx-modal' && window.WUXING_UI && window.WUXING_UI.reset) window.WUXING_UI.reset();
+    else if (modal.id === 'pulse-modal' && window.PULSE_UI && window.PULSE_UI.reset) window.PULSE_UI.reset();
+    else if (modal.id === 'classics-modal' && window.CLASSICS_UI && window.CLASSICS_UI.reset) window.CLASSICS_UI.reset();
+  }
+
+  /* ---------------- 从课程 / 知识页跳到 3D 后的返回入口 ---------------- */
+  let atlasReturn = null;
+
+  function setAtlasReturn(ctx) {
+    atlasReturn = ctx || null;
+    const btn = $('atlas-return');
+    const text = $('atlas-return-text');
+    if (!btn || !text) return;
+    if (!atlasReturn) { btn.hidden = true; return; }
+    let label = '返回';
+    if (atlasReturn.kind === 'course') label = '返回课程 · ' + (atlasReturn.title || '');
+    else if (atlasReturn.kind === 'home') label = '返回今日';
+    else if (KN_NAMES[atlasReturn.kind]) label = '返回' + KN_NAMES[atlasReturn.kind];
+    text.textContent = label;
+    btn.hidden = false;
+  }
+  const clearAtlasReturn = () => setAtlasReturn(null);
+
+  function doAtlasReturn() {
+    const ctx = atlasReturn;
+    if (!ctx) return;
+    clearAtlasReturn();
+    if (ctx.kind === 'course') {
+      const lesson = C.byId[ctx.lessonId] || currentLesson;
+      openShell('course');
+      if (lesson) {
+        currentLesson = lesson;
+        courseMode = ctx.mode === 'quiz' && quizState ? 'quiz' : 'lesson';
+        renderCourse();
+        $('shell-scroll').scrollTop = 0;
+      }
+    } else if (ctx.kind === 'home') {
+      openShell('home');
+    } else {
+      openKnowledge(ctx.kind, ctx.tab);
+    }
+  }
+
+  /* 记录“从哪里跳到 3D”，回来后可以一键返回原处 */
+  function rememberShellReturn() {
+    if ($('shell-view').hidden) return;
+    if (currentTab === 'course' && currentLesson) {
+      setAtlasReturn({
+        kind: 'course',
+        lessonId: currentLesson.id,
+        mode: courseMode === 'quiz' ? 'quiz' : 'lesson',
+        title: currentLesson.title
+      });
+    } else if (currentTab === 'home') {
+      setAtlasReturn({ kind: 'home', title: '今日' });
+    }
+  }
+
+  /* ---------------- 3D 跳转 ---------------- */
+  function jumpPoint(code) {
+    if (!code) return;
+    rememberShellReturn();
+    closeShell();
+    if (window.__acu && window.__acu.focusPoint) window.__acu.focusPoint(code);
+    else pageToast('3D 尚未就绪', '人体模型加载完成后再试一次');
+  }
+  function jumpMeridian(id) {
+    rememberShellReturn();
+    closeShell();
+    if (window.__acu && window.__acu.focusMeridian) window.__acu.focusMeridian(id);
+    else pageToast('3D 尚未就绪', '人体模型加载完成后再试一次');
+  }
+
+  /* ---------------- 今日首页 ---------------- */
+  function pointName(code) {
+    const p = (window.ACU_POINTS || []).find(x => x.c === code);
+    return p ? p.n : code;
+  }
+  function meridianName(id) {
+    const m = (window.MERIDIANS || []).find(x => x.id === id);
+    return m ? m.name : id;
+  }
+  function point(code) {
+    return (window.ACU_POINTS || []).find(x => x.c === code) || {};
+  }
+  function seasonColor(sj) {
+    return { 春: '#6ecf8a', 夏: '#ff7a6e', 长夏: '#e0b357', 秋: '#dfe6ee', 冬: '#63a8ff' }[sj] || '#4fd1ff';
+  }
+
+  function renderHome() {
+    const now = new Date();
+    const sum = A.todaySummary(now, W);
+    const sc = sum.shichen;
+    const t = sum.term;
+    const lesson = C.lessonForDate(now);
+    const lessonDone = S.progress.done[todayKey()] === lesson.id;
+    const tInfo = sum.termInfo;
+    const nextIdx = A.REMIND_HOURS.findIndex(h => h > now.getHours());
+    const nextHour = nextIdx >= 0 ? A.REMIND_HOURS[nextIdx] : A.REMIND_HOURS[0];
+    const nextSc = A.shichenAt(nextHour, W);
+    const mer = window.MERIDIANS.find(m => m.id === sc.meridian) || {};
+    const nz = sum.naZi;
+    const focusP = sc.focus ? point(sc.focus) : null;
+
+    const hosts = {
+      'shichen-card': `
+        <div class="home-hero">
+          <div class="hero-date">
+            <strong>${now.getMonth() + 1} 月 ${now.getDate()} 日</strong>
+            <span>${sum.ganzhi.name}年 · ${t.current.name}后第 ${t.daysSinceCurrent} 天</span>
+          </div>
+          <div class="hero-term">
+            <span class="hero-term-name">${t.current.name}</span>
+            <span>距 ${t.next.name} ${t.daysToNext} 天</span>
+          </div>
+        </div>
+        <div class="home-block now-shichen" style="--mc:${mer.color || '#4fd1ff'}">
+          <div class="block-head">
+            <h3><em>${sc.zhi}时</em> ${sc.name}</h3>
+            <span class="pill">${sc.range}</span>
+          </div>
+          <p class="block-tip">${sc.tip}</p>
+          <ul class="act-list">${(sc.acts || []).map(a => `<li>${a}</li>`).join('')}</ul>
+          <div class="block-actions">
+            <button class="btn btn-primary" data-act="meridian" data-id="${sc.meridian}">在 3D 中看「${sc.name}」</button>
+            ${sc.focus ? `<button class="btn" data-act="point" data-code="${sc.focus}">查看${focusP.name || pointName(sc.focus)}</button>` : ''}
+            <span class="muted">下一提醒 ${pad(nextHour)}:00 · ${nextSc.zhi}时</span>
+          </div>
+        </div>`,
+      'term-card': `
+        <div class="home-block term-block" style="--mc:${seasonColor(sum.season)}">
+          <div class="block-head">
+            <h3>${t.current.name} · ${t.current.season}季养生</h3>
+            <span class="pill">${tInfo.wu || ''}${tInfo.zang ? ' · ' + tInfo.zang : ''}</span>
+          </div>
+          <blockquote>${tInfo.quote || ''}</blockquote>
+          <ul class="act-list">${(tInfo.acts || []).map(a => `<li>${a}</li>`).join('')}</ul>
+          ${tInfo.eat ? `<p class="block-eat"><b>饮食</b>${tInfo.eat}</p>` : ''}
+          <p class="muted src">内容据《素问·四气调神大论》与通行养生资料整理，学习参考，不构成诊疗建议</p>
+        </div>`,
+      'kaixue-card': nz ? `
+        <div class="home-block">
+          <div class="block-head"><h3>今日开穴 · 纳子法</h3><span class="pill">虚补母 · 实泻子</span></div>
+          <div class="kx-row">
+            <button class="kx-chip" data-act="point" data-code="${nz.bu}"><span>补</span>${pointName(nz.bu)}<em>${nz.bu}</em></button>
+            <button class="kx-chip" data-act="point" data-code="${nz.xie}"><span>泻</span>${pointName(nz.xie)}<em>${nz.xie}</em></button>
+          </div>
+          <p class="muted">当令${meridianName(nz.meridian)}，属${nz.element}；依《难经·六十九难》。点穴位可在 3D 中查看定位。</p>
+        </div>` : '',
+      'lesson-card': `
+        <div class="home-block lesson-block ${lessonDone ? 'is-done' : ''}">
+          <div class="block-head">
+            <h3>今日一课</h3>
+            <span class="pill">${lessonDone ? '今日已完成' : '未完成'}</span>
+          </div>
+          <h4>${lesson.title}</h4>
+          <p class="muted">${lesson.key}</p>
+          <div class="block-actions">
+            <button class="btn btn-primary" data-act="course">${lessonDone ? '复习这一课' : '开始学习'}</button>
+            <span class="muted">连续 ${S.progress.streak} 天 · 已通关 ${Object.keys(S.progress.quiz).length} 课</span>
+          </div>
+        </div>`
+    };
+    $('pane-home').innerHTML = Object.keys(hosts).map(k => `<div id="${k}">${hosts[k]}</div>`).join('');
+  }
+
+  /* ---------------- 课程 ---------------- */
+  let courseMode = 'list';   // list | lesson | quiz
+  let currentLesson = null;
+  let quizState = null;
+
+  function renderCourse() {
+    const pane = $('pane-course');
+    if (courseMode === 'quiz') return renderQuiz();
+    if (courseMode === 'lesson') return renderLesson();
+    const today = todayKey();
+    const lesson = C.lessonForDate(new Date());
+    const cards = C.LESSONS.map((l, i) => {
+      const done = !!S.progress.quiz[l.id];
+      const tdone = S.progress.done[today] === l.id;
+      const isToday = l.id === lesson.id;
+      return `<button class="course-card ${done ? 'done' : ''} ${isToday ? 'today' : ''}" data-lesson="${l.id}">
+        <span class="cc-idx">${pad(i + 1)}</span>
+        <span class="cc-main">
+          <strong>${l.title}</strong>
+          <em>${l.unit}${isToday ? ' · 今日' : ''}</em>
+        </span>
+        <span class="cc-state">${done ? '✓ 已通关' : tdone ? '已学' : ''}</span>
+      </button>`;
+    }).join('');
+    const doneCount = Object.keys(S.progress.quiz).length;
+    const wrongCount = Object.keys(S.progress.wrong).length;
+    pane.innerHTML = `
+      <div class="course-top">
+        <div class="course-stat"><b>${doneCount}</b><span>/ ${C.LESSONS.length} 课通关</span></div>
+        <div class="course-stat"><b>${S.progress.streak}</b><span>连续天数</span></div>
+        <div class="course-stat"><b>${wrongCount}</b><span>待复习错题</span></div>
+      </div>
+      <p class="pane-note">每日一课按 ${C.LESSONS.length} 课循环；通关需答对 5 题中的 4 题以上。内容依《针灸学》教材与 GB/T 12346-2021 定位整理，仅供学习参考。</p>
+      <div class="course-list">${cards}</div>`;
+  }
+
+  function renderLesson() {
+    const l = currentLesson;
+    const mer = window.MERIDIANS.find(m => m.id === l.meridian) || {};
+    const pts = l.pts.map(([name, note]) => {
+      const p = (window.ACU_POINTS || []).find(x => x.n === name) || {};
+      return `<button class="pt-row" data-act="point" data-code="${p.c || ''}">
+        <span class="pt-name">${name}</span>
+        <span class="pt-code">${p.c || ''}</span>
+        <span class="pt-note">${note}</span>
+      </button>`;
+    }).join('');
+    $('pane-course').innerHTML = `
+      <button class="back-link" data-act="course-back">‹ 返回课程列表</button>
+      <div class="lesson-head" style="--mc:${mer.color || '#4fd1ff'}">
+        <span class="pill">${l.unit}</span>
+        <h2>${l.title}</h2>
+        <p>${l.key}</p>
+      </div>
+      <div class="lesson-block">
+        <h3>循行要点</h3>
+        <p>${l.route}</p>
+        <button class="btn" data-act="meridian" data-id="${l.meridian}">在 3D 中看${mer.short || l.meridian}循行</button>
+      </div>
+      <div class="lesson-block">
+        <h3>代表穴位（点击可在 3D 中定位）</h3>
+        <div class="pt-list">${pts}</div>
+      </div>
+      <div class="lesson-block">
+        <h3>常用配伍</h3>
+        <p>${l.pair}</p>
+      </div>
+      <div class="block-actions">
+        <button class="btn btn-primary" data-act="quiz-start">${S.progress.quiz[l.id] ? '再测一次' : '开始小测（5 题）'}</button>
+        <button class="btn" data-act="mark-study">标记「今日已学」</button>
+      </div>`;
+  }
+
+  function startQuiz() {
+    const q = C.QUIZ[currentLesson.id] || [];
+    quizState = {
+      i: 0,
+      answers: [],
+      order: q.map(item => {
+        const idx = item.o.map((_, k) => k);
+        // 选项随机顺序，避免答案总在第一位
+        for (let a = idx.length - 1; a > 0; a--) {
+          const b = Math.floor(Math.random() * (a + 1));
+          [idx[a], idx[b]] = [idx[b], idx[a]];
+        }
+        return idx;
+      })
+    };
+    courseMode = 'quiz';
+    renderQuiz();
+  }
+
+  function renderQuiz() {
+    const q = C.QUIZ[currentLesson.id];
+    const i = quizState.i;
+    if (i >= q.length) return renderQuizResult();
+    const item = q[i];
+    const order = quizState.order[i];
+    const picked = quizState.answers[i];
+    const opts = order.map((orig, k) => {
+      const cls = picked == null ? '' : (orig === item.a ? 'right' : (k === picked ? 'wrong' : 'dim'));
+      return `<button class="quiz-opt ${cls}" data-pick="${k}" ${picked != null ? 'disabled' : ''}>${item.o[orig]}</button>`;
+    }).join('');
+    $('pane-course').innerHTML = `
+      <div class="quiz-head">
+        <span class="pill">${currentLesson.title}</span>
+        <span>第 ${i + 1} / ${q.length} 题</span>
+      </div>
+      <div class="quiz-bar"><i style="width:${(i / q.length) * 100}%"></i></div>
+      <h3 class="quiz-q">${item.q}</h3>
+      <div class="quiz-opts">${opts}</div>
+      <div class="quiz-nav">
+        <button class="btn" data-act="quiz-prev" ${i === 0 ? 'disabled' : ''}>‹ 上一题</button>
+        <span class="qn-spacer"></span>
+        <button class="btn btn-primary" data-act="quiz-next" ${picked == null ? 'disabled' : ''}>${i + 1 === q.length ? '看结果' : '下一题'}</button>
+      </div>`;
+  }
+
+  function renderQuizResult() {
+    const q = C.QUIZ[currentLesson.id];
+    const keys = Object.keys(S.progress.wrong);
+    let correct = 0;
+    quizState.answers.forEach((picked, i) => {
+      const orig = picked == null ? -1 : quizState.order[i][picked];
+      if (orig === q[i].a) correct++;
+      else S.progress.wrong[currentLesson.id + ':' + i] = { at: Date.now(), lesson: currentLesson.id, q: i };
+    });
+    const pass = correct >= 4;
+    if (pass) {
+      S.progress.quiz[currentLesson.id] = Date.now();
+      S.progress.done[todayKey()] = currentLesson.id;
+      bumpStreak();
+      // 本课答对的题从错题本移除
+      quizState.answers.forEach((picked, i) => {
+        if (quizState.order[i][picked] === q[i].a) delete S.progress.wrong[currentLesson.id + ':' + i];
+      });
+    }
+    save();
+    const wrongNow = Object.keys(S.progress.wrong).length;
+    $('pane-course').innerHTML = `
+      <div class="quiz-result ${pass ? 'pass' : 'fail'}">
+        <div class="qr-score">${correct}<span>/ ${q.length}</span></div>
+        <h3>${pass ? '通关！' : '再练一练'}</h3>
+        <p>${pass ? `这一课已完成，错题本还剩 ${wrongNow} 条。` : '答对 4 题以上即可通关，错题已记入错题本。'}</p>
+        <div class="block-actions">
+          <button class="btn btn-primary" data-act="quiz-start">再测一次</button>
+          <button class="btn" data-act="course-back">返回列表</button>
+        </div>
+      </div>`;
+  }
+
+  /* ---------------- 设置 ---------------- */
+  function permText(state) {
+    return {
+      granted: '已授权',
+      denied: '已拒绝，请到系统或浏览器设置中允许',
+      prompt: '未授权，点右侧申请',
+      promptWithRationale: '未授权，点右侧申请',
+      unsupported: '当前环境不支持通知'
+    }[state] || state;
+  }
+
+  function renderSettings() {
+    const native = isNative();
+    const perm = native ? '检测中…' : ('Notification' in window ? permText(Notification.permission) : '当前浏览器不支持');
+    const row = (title, desc, control) => `
+      <div class="set-row"><div><b>${title}</b>${desc ? `<p>${desc}</p>` : ''}</div>${control ? `<div>${control}</div>` : ''}</div>`;
+    const sw = (on, act) => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" aria-pressed="${on}"><i></i></button>`;
+    const hourChips = A.REMIND_HOURS.map(h =>
+      `<button class="hour-chip ${S.hours[h] ? 'on' : ''}" data-hour="${h}">${pad(h)}:00</button>`).join('');
+    $('pane-settings').innerHTML = `
+      <div class="set-group">
+        <h3>提醒</h3>
+        ${row('通知总开关', native ? '关闭后不再发送任何提醒' : '网页版仅在页面打开时提醒，安装 App 才能关屏提醒', sw(S.notify.enabled, 'toggle-notify'))}
+        ${row('时辰提醒', '卯时到亥时，气血流注对应经脉与养生要点', sw(S.notify.shichen, 'toggle-shichen'))}
+        ${row('节气提醒', '每个节气当天 08:00 发送养生提示', sw(S.notify.term, 'toggle-term'))}
+        ${row('学习提醒', `每天 ${pad(S.notify.studyHour)}:30 提醒今日一课`, sw(S.notify.study, 'toggle-study'))}
+        ${row('静音', '只显示通知，不响铃、不振动', sw(S.notify.silent, 'toggle-silent'))}
+      </div>
+      <div class="set-group">
+        <h3>提醒时段（05:00–21:00，夜间静默）</h3>
+        <div class="hour-grid">${hourChips}</div>
+      </div>
+      <div class="set-group">
+        <h3>通知状态</h3>
+        ${row('系统权限', `<span id="perm-state">${perm}</span>`, `<button class="btn" data-act="perm">申请权限</button>`)}
+        ${row('立即测试', '发一条测试通知，确认能收到', `<button class="btn" data-act="test">发送</button>`)}
+        ${row('重新排程', '修改设置后点此重建全部定时', `<button class="btn" data-act="resched">重建</button>`)}
+        <p class="pane-note">小米 / MIUI 等系统会限制后台自启动：请到「设置 → 应用管理 → 经络穴位 → 省电策略」改为无限制，并允许通知。</p>
+      </div>
+      <div class="set-group">
+        <h3>学习数据</h3>
+        ${row('学习进度', `已通关 ${Object.keys(S.progress.quiz).length} 课，错题 ${Object.keys(S.progress.wrong).length} 条`, `<button class="btn" data-act="clear-data">清除</button>`)}
+      </div>
+      <div class="set-group">
+        <h3>关于与来源</h3>
+        ${row('版本', '1.0 · 人体经络穴位 3D 图谱')}
+        ${row('数据与模型', '坐标 Acu361（CC BY-SA 4.0）；人体与解剖分层 Z-Anatomy / BodyParts3D（CC BY-SA）；Three.js（MIT）')}
+        ${row('标准参照', 'GB/T 12346-2021 经穴名称与定位；WHO 标准针灸穴位定位（2008）')}
+        ${row('许可说明', 'Acu361 / Z-Anatomy 均要求署名并相同方式共享；点「查看」看完整署名', `<button class="btn" data-act="licenses">查看</button>`)}
+        <div class="license-box" id="license-box" hidden>
+          <h4>Acu361 · 穴位坐标与经线</h4>
+          <p>Zhang, Reese, He, Zhu（Purdue University）<br>来源：github.com/Elwyn921/Acu361<br>DOI：10.5281/zenodo.24448101<br>许可：CC BY-SA 4.0（creativecommons.org/licenses/by-sa/4.0/）</p>
+          <p>本项目改动：抽取 361 个经穴及印堂、太阳的坐标，并据此追加中文释义、取穴与配伍（文字为本项目自撰）。</p>
+          <h4>Z-Anatomy / BodyParts3D · 人体与解剖网格</h4>
+          <p>z-anatomy.com · lifesciencedb.jp/bp3d（BodyParts3D，© DBCLS 日本）<br>许可：CC BY-SA 4.0 / CC BY-SA 2.1 JP</p>
+          <p>本项目改动：网格重新打包为 GLB、合并材质，并做中文器官命名。</p>
+          <h4>Three.js r128 · MIT</h4>
+          <p>Copyright © 2010-2021 three.js authors。许可全文：</p>
+          <pre class="license-pre">Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+          <h4>数据许可</h4>
+          <p>data/acu361 下的坐标、经线与人体网格按 CC BY-SA 4.0 提供；再分发时请保留署名、修改说明与相同许可。应用界面与文字说明为独立内容。</p>
+        </div>
+        ${row('隐私政策', '完整政策、权限说明与数据删除方式；可撤回同意', `<button class="btn" data-act="privacy">查看</button><button class="btn" data-act="revoke-consent">撤回</button>`)}
+        ${row('APP 备案号', '工信部移动应用备案（上架前填写）', `<span class="set-beian" id="app-beian">办理中</span>`)}
+        ${row('隐私', '本应用不收集、不上传任何个人数据；学习进度只保存在本机')}
+        ${row('免责声明', '仅供学习参考，不构成诊疗建议；针刺、艾灸请由专业医师操作')}
+        ${row('诊断', '排查问题时用：复制最近的操作 / 报错记录', `<button class="btn" data-act="diag">复制</button>`)}
+      </div>
+      <p class="pane-note">本应用为学习与保健参考，不构成诊疗建议；穴位定位依 GB/T 12346-2021，养生内容依《素问·四气调神大论》等传统典籍整理。针刺、艾灸等操作请由专业医师进行。</p>`;
+
+    if (native) {
+      const { LocalNotifications } = window.Capacitor.Plugins;
+      LocalNotifications.checkPermissions().then(st => {
+        const el = $('perm-state');
+        if (el) el.textContent = st.display === 'granted' ? '已授权' : st.display === 'prompt' ? '未授权（可在系统弹窗中允许）' : '已拒绝，请到系统设置开启';
+      }).catch(() => {
+        const el = $('perm-state');
+        if (el) el.textContent = '无法读取（请到系统设置检查）';
+      });
+    }
+  }
+
+  /* 调试：把关键操作与网页报错写进 localStorage（xwb.debug），
+     手机上可用「设置 → 关于 → 复制诊断信息」取出，不依赖 logcat */
+  const DBG = [];
+  function dbg(msg) {
+    DBG.push(new Date().toTimeString().slice(0, 8) + ' ' + msg);
+    if (DBG.length > 80) DBG.shift();
+    try { localStorage.setItem('xwb.debug', DBG.join('\n')); } catch (e) { /* 忽略 */ }
+  }
+  window.addEventListener('error', e => dbg('ERR ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
+  window.addEventListener('unhandledrejection', e => dbg('REJ ' + String(e.reason).slice(0, 160)));
+
+  /* ---------------- 覆盖层开关 ---------------- */
+  const TITLES = {
+    home: ['今日', '经络穴位 · 养生与学习'],
+    course: ['学习课程', '每日一课 · 闯关小测'],
+    settings: ['设置', '提醒与数据']
+  };
+  let currentTab = 'home';
+  let homeStamp = '';
+  function stampNow() {
+    const d = new Date();
+    return dayKey(d) + ':' + d.getHours();
+  }
+  function refreshHomeIfStale() {
+    if ($('shell-view').hidden || currentTab !== 'home') return;
+    const st = stampNow();
+    if (st === homeStamp) return;
+    homeStamp = st;
+    renderHome();
+  }
+  function openShell(tab) {
+    // 图谱 Tab：先收起任何知识弹层；已经停留在图谱时保留「返回课程」入口
+    if (tab === 'atlas') {
+      closeKnowledgePanels();
+      if ($('shell-view').hidden) return;
+      clearAtlasReturn();
+      return closeShell();
+    }
+    closeKnowledgePanels();
+    clearAtlasReturn();
+    currentTab = tab || 'home';
+    // 从全屏 3D 进首页 / 课程 / 设置时先退出全屏，底部 Tab 才能正常铺满
+    if (window.__acu && window.__acu.immersive) window.__acu.immersive(false);
+    $('shell-view').hidden = false;
+    document.body.classList.add('shell-open');
+    markActiveTab(currentTab);
+    const [h, s] = TITLES[currentTab] || TITLES.home;
+    $('shell-h1').textContent = h;
+    $('shell-sub').textContent = s;
+    ['home', 'course', 'settings'].forEach(t => { $('pane-' + t).hidden = t !== currentTab; });
+    if (currentTab === 'home') { homeStamp = stampNow(); renderHome(); }
+    if (currentTab === 'course') { courseMode = 'list'; renderCourse(); }
+    if (currentTab === 'settings') renderSettings();
+    // 视图切换后 3D 画布尺寸会变，通知渲染器重新测量
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+    $('shell-scroll').scrollTop = 0;
+  }
+  function closeShell() {
+    // 外壳与知识弹层不能叠着：切回图谱时一并收起
+    closeKnowledgePanels();
+    $('shell-view').hidden = true;
+    document.body.classList.remove('shell-open');
+    window.scrollTo(0, 0);
+    // 底部 Tab 常驻：图谱页时高亮「图谱」；回到 3D 时把镜头/详情复位（APP 内默认落在首页，否则会看到上次残留的状态）
+    markActiveTab('atlas');
+    if (!window.__shellShownOnce && window.__acu && window.__acu.resetView) window.__acu.resetView();
+    window.__shellShownOnce = true;
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+  }
+
+  /* 底部 Tab 高亮 */
+  function markActiveTab(tab) {
+    document.querySelectorAll('.shell-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.shellTab === tab));
+  }
+
+  /* 安卓返回键：优先关弹层 → 再退回图谱 → 最后才允许退出应用 */
+  let lastBackAt = 0;
+  function handleBack() {
+    // 知识下拉菜单展开时，返回键先收起菜单
+    if ([...document.querySelectorAll('.kn-menu')].some(m => !m.hidden)) {
+      closeKnMenus();
+      return;
+    }
+    // 应用内隐私政策：返回键先关闭
+    const privacyModal = $('privacy-modal');
+    if (privacyModal && !privacyModal.hidden) {
+      privacyModal.hidden = true;
+      document.body.classList.remove('consent-lock');
+      return;
+    }
+    // 移动端图层面板：返回键先收起
+    const layerSheet = $('layer-group');
+    if (layerSheet && layerSheet.classList.contains('open')) {
+      layerSheet.classList.remove('open');
+      return;
+    }
+    // 脉象波形叠在脉诊页之上：先退回脉诊，再关脉诊
+    const wave = $('pulse-wave-modal');
+    if (wave && !wave.hidden) {
+      if (window.PULSE_UI) window.PULSE_UI.closeWave();
+      return;
+    }
+    for (const id of ['wx-modal', 'pulse-modal', 'classics-modal']) {
+      const m = $(id);
+      if (m && !m.hidden) {
+        if (id === 'classics-modal' && window.CLASSICS_UI) return window.CLASSICS_UI.close();
+        if (id === 'pulse-modal' && window.PULSE_UI) return window.PULSE_UI.close();
+        // 五行面板同时停止「运行演示」等状态，统一走关闭函数
+        if (id === 'wx-modal') { $('wx-close').click(); return; }
+      }
+    }
+    if (document.querySelector('.app.immersive') && window.__acu && window.__acu.immersive) {
+      window.__acu.immersive(false);
+      return;
+    }
+    // 从课程 / 知识页跳过来的：返回键先回到原处，而不是直接退出
+    if ($('shell-view').hidden && atlasReturn) {
+      doAtlasReturn();
+      return;
+    }
+    // 小测 → 课程详情 → 课程列表，逐层返回
+    if (!$('shell-view').hidden && currentTab === 'course' && courseMode === 'quiz') {
+      courseMode = 'lesson';
+      renderLesson();
+      $('shell-scroll').scrollTop = 0;
+      return;
+    }
+    if (!$('shell-view').hidden && currentTab === 'course' && courseMode === 'lesson') {
+      courseMode = 'list';
+      renderCourse();
+      $('shell-scroll').scrollTop = 0;
+      return;
+    }
+    if (!$('shell-view').hidden && currentTab !== 'home') {
+      return openShell('home');
+    }
+    if (!$('shell-view').hidden && currentTab === 'home') {
+      // 首页 → 图谱（就停在首页的话再按一次才退出，避免误触直接杀进程）
+      closeShell();
+      return;
+    }
+    // 图谱页：先提示，2 秒内再按一次才退出（App 内才会生效，浏览器里无此插件）
+    const { App } = (window.Capacitor && window.Capacitor.Plugins) || {};
+    if (!App || !App.exitApp) return;
+    if (Date.now() - lastBackAt < 2000) { App.exitApp(); return; }
+    lastBackAt = Date.now();
+    pageToast('再按一次返回键退出', '');
+  }
+
+  function openLesson(id) {
+    currentLesson = C.byId[id] || C.lessonForDate(new Date());
+    openShell('course');
+    // openShell 会把课程页重置为列表；进入详情要在它之后再切模式
+    courseMode = 'lesson';
+    renderLesson();
+  }
+
+  /* ---------------- 事件委托 ---------------- */
+  document.addEventListener('click', async e => {
+    // 导航类点击最先处理：任何新增的拦截逻辑都不能把它们吞掉
+    const nav = e.target.closest('.shell-nav-btn');
+    if (nav) {
+      dbg('nav ' + nav.dataset.shellTab);
+      if (nav.dataset.shellTab === 'course' && atlasReturn && atlasReturn.kind === 'course') {
+        return doAtlasReturn();
+      }
+      return openShell(nav.dataset.shellTab);
+    }
+    if (e.target.closest('#btn-home')) return openShell('home');
+    if (e.target.closest('#shell-goto-atlas')) return closeShell();
+    // 3D 页左上角的「返回课程 / 返回脉诊」
+    if (e.target.closest('#atlas-return')) return doAtlasReturn();
+
+    // 知识弹层内「切换 ▾」菜单：点空白处收起
+    if (!e.target.closest('.kn-switch-wrap')) closeKnMenus();
+
+    const knToggle = e.target.closest('[data-kn-menu]');
+    if (knToggle) {
+      const wrap = knToggle.closest('.kn-switch-wrap');
+      const menu = wrap && wrap.querySelector('.kn-menu');
+      const willOpen = !!(menu && menu.hidden);
+      closeKnMenus();
+      if (menu && willOpen) {
+        menu.hidden = false;
+        knToggle.setAttribute('aria-expanded', 'true');
+      }
+      return;
+    }
+    const knItem = e.target.closest('[data-kn]');
+    if (knItem) { openKnowledge(knItem.dataset.kn); return; }
+    const knBack = e.target.closest('[data-kn-back]');
+    if (knBack) { closeModalById(knBack.dataset.knBack); return; }
+    const knReset = e.target.closest('[data-kn-reset]');
+    if (knReset) { resetKnowledge(knReset.closest('.wx-modal')); return; }
+
+    const el = e.target.closest('[data-act],[data-lesson],[data-hour]');
+    if (!el) return;
+    const act = el.dataset.act;
+    if (act !== 'diag') dbg('act ' + (act || el.dataset.lesson || ('hour' + el.dataset.hour)));
+
+    if (el.dataset.hour) {
+      const h = +el.dataset.hour;
+      S.hours[h] = !S.hours[h];
+      save(); renderSettings();
+      if (isNative()) Notify.reschedule().then(r => console.log('[notify] rescheduled', r.count)).catch(console.warn);
+      return;
+    }
+    if (el.dataset.lesson) return openLesson(el.dataset.lesson);
+
+    switch (act) {
+      case 'diag': {
+        const txt = DBG.join('\n') || '（无记录）';
+        let copied = false;
+        try {
+          const ta = document.createElement('textarea');
+          const prev = document.activeElement;
+          // 必须放进 (可见的外壳内的) DOM：WebView 只允许在获得焦点的可编辑元素里复制
+          const host = $('pane-settings');
+          ta.value = txt;
+          ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+          host.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, txt.length);
+          copied = document.execCommand('copy');
+          host.removeChild(ta);
+          if (prev && prev.focus) prev.focus();
+        } catch (e) { /* 忽略 */ }
+        if (!copied && navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+        pageToast(copied ? '诊断信息已复制' : '诊断（复制失败，可截图）', txt.split('\n').slice(-3).join(' | '));
+        dbg('diag copied=' + copied);
+        return;
+      }
+      case 'privacy': {
+        const modal = $('privacy-modal');
+        const frame = $('privacy-frame');
+        if (!modal || !frame) return;
+        if (!frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank') {
+          frame.setAttribute('src', 'privacy.html?embed=1');
+        }
+        modal.hidden = false;
+        document.body.classList.add('consent-lock');
+        return;
+      }
+      case 'privacy-close': {
+        const modal = $('privacy-modal');
+        if (modal) modal.hidden = true;
+        document.body.classList.remove('consent-lock');
+        return;
+      }
+      case 'revoke-consent': {
+        if (!confirm('撤回同意后将退出应用，下次启动会重新询问。确定撤回？')) return;
+        try { localStorage.removeItem(CONSENT_KEY); } catch (e) { /* 忽略 */ }
+        showConsent();
+        return;
+      }
+      case 'licenses': {
+        const box = $('license-box');
+        if (!box) return;
+        box.hidden = !box.hidden;
+        el.textContent = box.hidden ? '查看' : '收起';
+        if (!box.hidden && box.scrollIntoView) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        return;
+      }
+      case 'meridian': return jumpMeridian(el.dataset.id);
+      case 'point': return jumpPoint(el.dataset.code);
+      case 'course': return openLesson(C.lessonForDate(new Date()).id);
+      case 'course-back': courseMode = 'list'; return renderCourse();
+      case 'quiz-start': return startQuiz();
+      case 'quiz-prev':
+        if (quizState && quizState.i > 0) { quizState.i--; renderQuiz(); }
+        return;
+      case 'quiz-next':
+        if (quizState) { quizState.i++; renderQuiz(); }
+        return;
+      case 'mark-study':
+        S.progress.done[todayKey()] = currentLesson.id;
+        bumpStreak();
+        save(); pageToast('已记录', '今日一课已完成'); return;
+      case 'toggle-notify': case 'toggle-shichen': case 'toggle-term': case 'toggle-study': case 'toggle-silent': {
+        const map = { 'toggle-notify': 'enabled', 'toggle-shichen': 'shichen', 'toggle-term': 'term', 'toggle-study': 'study', 'toggle-silent': 'silent' };
+        const key = map[act];
+        const turningOn = !S.notify[key];
+        // 只在用户主动开启提醒时申请通知权限；首启不申请；静音开关不需要权限
+        const willSchedule = key === 'enabled' ? turningOn : (key !== 'silent' && S.notify.enabled && turningOn);
+        if (willSchedule && isNative()) {
+          const ok = await Notify.ensurePermission();
+          if (!ok) {
+            pageToast('未获得通知权限', '请在系统设置中允许通知后再开启提醒');
+            renderSettings();
+            return;
+          }
+        }
+        S.notify[key] = turningOn;
+        save(); renderSettings();
+        if (isNative()) {
+          const r = await Notify.reschedule();
+          pageToast('提醒已更新', r.count ? `已排程 ${r.count} 条` : '已全部关闭');
+        }
+        return;
+      }
+      case 'perm': {
+        const ok = await Notify.ensurePermission();
+        pageToast(ok ? '已获得通知权限' : '未获得通知权限', ok ? '到点会收到提醒' : '请在系统设置中允许通知');
+        renderSettings();
+        return;
+      }
+      case 'test': {
+        const ok = await Notify.ensurePermission();
+        if (!ok) return pageToast('没有通知权限', '请先允许通知');
+        await Notify.now('经络穴位 · 测试提醒', `${A.shichenAt(new Date().getHours(), W).name}：这是一条测试提醒`, 'shichen');
+        if (isNative()) pageToast('已发送', '1–2 秒后应出现在通知栏');
+        return;
+      }
+      case 'resched': {
+        if (!isNative()) return pageToast('网页版', '网页版无需排程，页面打开时会按时提醒');
+        const r = await Notify.reschedule();
+        pageToast('已重建定时', `共 ${r.count} 条`);
+        return;
+      }
+      case 'clear-data':
+        S.progress = JSON.parse(JSON.stringify(DEFAULTS.progress));
+        save(); renderSettings(); pageToast('已清除', '学习进度与错题已重置');
+        return;
+    }
+  });
+
+  /* 小测答题 */
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('.quiz-opt');
+    if (!btn || btn.disabled || !quizState) return;
+    quizState.answers[quizState.i] = +btn.dataset.pick;
+    renderQuiz();
+  });
+
+  /* ---------------- 启动 ---------------- */
+  let appStarted = false;
+
+  /* WebView 整页 reload / 从隐私页返回后，原生注入的 --app-* 会丢；用上次实测值兜底 */
+  function applyStoredInsets() {
+    if (!isNative()) return;
+    try {
+      const raw = localStorage.getItem('xwb.app.insets');
+      if (!raw) return;
+      const i = JSON.parse(raw);
+      const s = document.documentElement.style;
+      ['top', 'bottom', 'left', 'right'].forEach(k => {
+        if (typeof i[k] === 'number') s.setProperty('--app-' + k, i[k] + 'px');
+      });
+      document.documentElement.setAttribute('data-native', '1');
+    } catch (e) { /* 忽略损坏的缓存 */ }
+  }
+
+  function boot() {
+    document.documentElement.setAttribute('data-native', isNative() ? '1' : '0');
+    applyStoredInsets();
+    let consented = false;
+    try { consented = localStorage.getItem(CONSENT_KEY) === '1'; } catch (e) { /* 隐私模式 */ }
+    if (!consented) { showConsent(); return; }
+    startApp();
+  }
+
+  /* 首启隐私同意：同意前不进首页、不初始化 3D、不申请权限 */
+  function showConsent() {
+    const mask = $('privacy-consent');
+    if (!mask) return;
+    mask.hidden = false;
+    document.body.classList.add('consent-lock');
+    if (mask.dataset.bound === '1') return;
+    mask.dataset.bound = '1';
+    mask.addEventListener('click', e => {
+      const btn = e.target.closest('[data-consent]');
+      if (!btn) return;
+      if (btn.dataset.consent === 'agree') {
+        try { localStorage.setItem(CONSENT_KEY, '1'); } catch (err) { /* 忽略 */ }
+        mask.hidden = true;
+        document.body.classList.remove('consent-lock');
+        // 不整页 reload：否则会丢掉 MainActivity 注入的 --app-top 等安全区变量
+        if (window.__acuStart) window.__acuStart();
+        startApp();
+        return;
+      }
+      // 不同意：APP 内直接退出；网页显示退出提示
+      mask.hidden = true;
+      document.body.classList.remove('consent-lock');
+      const Cap = window.Capacitor && window.Capacitor.Plugins;
+      const App = Cap && Cap.App;
+      if (App && App.exitApp) { App.exitApp(); return; }
+      mask.innerHTML = '<div class="consent-card"><div class="consent-seal">经</div><h2>已退出</h2><p>你可以关闭此页面。</p></div>';
+      mask.hidden = false;
+      document.body.classList.add('consent-lock');
+    });
+  }
+
+  function startApp() {
+    if (appStarted) return;
+    appStarted = true;
+    // 手机端默认落到首页，桌面端仍直接看 3D
+    const params = new URLSearchParams(location.search);
+    const view = params.get('view');
+    if (view && TITLES[view]) openShell(view);
+    else if (window.innerWidth <= 900) openShell('home');
+
+    setInterval(webTick, 20000);
+    setInterval(refreshHomeIfStale, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshHomeIfStale(); });
+    // 手机端底部 Tab 高度实测后写进 --tab-h（3D 页面留白、外壳滚动区留白、全屏布局都用它）
+    const nav = $('shell-nav');
+    const measureNav = () => {
+      const h = (nav && window.innerWidth <= 900) ? Math.round(nav.getBoundingClientRect().height) : 0;
+      document.documentElement.style.setProperty('--tab-h', h + 'px');
+    };
+    measureNav();
+    // 记录一次布局实测值，真机上用「设置 → 诊断 → 复制」可取（排查状态栏留白）
+    setTimeout(() => {
+      const head = document.querySelector('.shell-head');
+      dbg('layout top=' + document.documentElement.style.getPropertyValue('--app-top').trim()
+        + ' pad=' + (head ? getComputedStyle(head).paddingTop : '-')
+        + ' vw=' + innerWidth + ' dpr=' + devicePixelRatio);
+    }, 1500);
+    window.addEventListener('resize', measureNav);
+    window.addEventListener('orientationchange', () => setTimeout(measureNav, 250));
+    if (window.ResizeObserver && nav) new ResizeObserver(measureNav).observe(nav);
+
+    if (!isNative()) return;
+    (async () => {
+      try {
+        const { LocalNotifications } = window.Capacitor.Plugins;
+        await setupChannels();
+        // 只读取权限状态，不主动申请；权限只在用户打开提醒开关时申请
+        const st = await LocalNotifications.checkPermissions();
+        if (st.display === 'granted') {
+          const r = await Notify.reschedule();
+          console.log('[notify] scheduled', r.count);
+        } else {
+          console.log('[notify] permission not granted (will ask on user action)');
+        }
+      } catch (err) { console.warn('[notify]', err); }
+    })();
+
+    const { LocalNotifications, App } = window.Capacitor.Plugins;
+    // 安卓返回键 → 逐层退出（弹层 → 全屏 → 图谱 → 首页 → 再按退出）
+    if (App && App.addListener) {
+      App.addListener('backButton', () => handleBack());
+    }
+    // 点通知进入 App：学习 → 课程，节气 / 时辰 → 首页
+    if (LocalNotifications) {
+      LocalNotifications.addListener('localNotificationActionPerformed', ev => {
+        const id = (ev && ev.notification && ev.notification.channelId) || '';
+        if (id.indexOf('study') === 0) openLesson(C.lessonForDate(new Date()).id);
+        else openShell('home');
+      });
+    }
+    if (App && App.addListener) {
+      App.addListener('appUrlOpen', data => {
+        try {
+          const u = new URL(data.url);
+          const v = u.searchParams.get('view');
+          if (v && TITLES[v]) openShell(v);
+        } catch (e) { /* 忽略非法 URL */ }
+      });
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeKnMenus();
+  });
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  window.SHELL = {
+    open: openShell,
+    close: closeShell,
+    notify: Notify,
+    settings: S,
+    openKnowledge,
+    setReturn: setAtlasReturn,
+    clearReturn: clearAtlasReturn
+  };
+  window.__dbg = dbg;
+})();

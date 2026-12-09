@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>经络线诊断视图</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1016;font-family:system-ui,sans-serif}
+  #c{display:block;width:100%;height:100%}
+  #hud{position:fixed;left:12px;top:12px;max-width:46vw;color:#cfe8ff;background:rgba(8,16,24,.78);
+       border:1px solid rgba(80,160,220,.35);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.55;
+       white-space:pre-wrap;pointer-events:none}
+  #tip{position:fixed;right:12px;bottom:12px;color:#8fb6d4;font-size:11px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">loading…</div>
+<div id="tip">诊断视图：只读 · 拖动旋转 · 滚轮缩放</div>
+<script src="/js/vendor/three.min.js"></script>
+<script src="/js/vendor/OrbitControls.js"></script>
+<script src="/js/vendor/GLTFLoader.js"></script>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const MI = q.get('m') || 'ST';
+  const SIDE = q.get('side') || 'L';
+  const ONLY = q.has('only') ? Number(q.get('only')) : -1;
+  const SHOWSKIN = q.get('skin') == null ? true : q.get('skin') === '1';
+  const SHOWPTS = q.get('points') == null ? true : q.get('points') === '1';
+  const LABELS = q.get('labels') == null ? true : q.get('labels') === '1';
+  const ALL = q.get('all') === '1';
+
+  let camPos, camTgt;
+  const view = q.get('view') || 'front';
+  if (q.has('px')) {
+    camPos = [Number(q.get('px')), Number(q.get('py')), Number(q.get('pz'))];
+    camTgt = [Number(q.get('tx') || 0), Number(q.get('ty') || 0), Number(q.get('tz') || 0)];
+  } else if (view === 'head') {
+    camPos = [0, 1600, 480]; camTgt = [0, 1600, 70];
+  } else if (view === 'headside') {
+    camPos = [-460, 1590, 120]; camTgt = [0, 1600, 70];
+  } else if (view === 'leg') {
+    camPos = [220, 210, 620]; camTgt = [80, 200, -5];
+  } else if (view === 'back') {
+    camPos = [0, 1000, -3150]; camTgt = [0, 850, 0];
+  } else if (view === 'side') {
+    camPos = [-3150, 1000, 0]; camTgt = [0, 850, 0];
+  } else {
+    camPos = [0, 1000, 3150]; camTgt = [0, 850, 0];
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1016);
+  const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 5, 9000);
+  camera.position.fromArray(camPos);
+  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.fromArray(camTgt);
+  controls.update();
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.05));
+  const d1 = new THREE.DirectionalLight(0xffffff, 0.9); d1.position.set(400, 900, 700); scene.add(d1);
+  const d2 = new THREE.DirectionalLight(0xffffff, 0.35); d2.position.set(-500, 300, -600); scene.add(d2);
+
+  const COLORS = {
+    LU: '#f472b6', LI: '#c084fc', ST: '#f5c04a', SP: '#f59e0b', HT: '#ef4444', SI: '#38bdf8',
+    BL: '#22d3ee', KI: '#6366f1', PC: '#94a3b8', TE: '#fb923c', GB: '#a78bfa', LR: '#34d399',
+    GV: '#4ade80', CV: '#a3e635'
+  };
+
+  const state = { mers: null, pts: null, byId: null, groups: [] };
+  const hud = document.getElementById('hud');
+
+  function sprite(text, color) {
+    const pad = 6, fs = 34;
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d');
+    ctx.font = 'bold ' + fs + 'px system-ui, sans-serif';
+    const w = Math.ceil(ctx.measureText(text).width) + pad * 2;
+    c.width = w; c.height = fs + pad * 2;
+    const g = c.getContext('2d');
+    g.font = 'bold ' + fs + 'px system-ui, sans-serif';
+    g.fillStyle = 'rgba(6,12,18,.82)';
+    g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = color; g.lineWidth = 2; g.strokeRect(1, 1, c.width - 2, c.height - 2);
+    g.fillStyle = color; g.textBaseline = 'middle'; g.fillText(text, pad, c.height / 2);
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(c.width * 0.09, c.height * 0.09, 1);
+    sp.renderOrder = 30;
+    return sp;
+  }
+
+  function addMeridian(id, lines, opacity) {
+    const color = COLORS[id] || '#4fd1ff';
+    const grp = new THREE.Group();
+    Object.keys(lines).forEach(side => {
+      if (SIDE !== 'all' && side !== SIDE) return;
+      const arr = Array.isArray(lines[side]) ? lines[side] : [lines[side]];
+      arr.forEach((line, si) => {
+        if (ONLY >= 0 && si !== ONLY) return;
+        if (!line.points || line.points.length < 2) return;
+        const vecs = line.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+        const curve = new THREE.CatmullRomCurve3(vecs, false, 'catmullrom', 0.2);
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, Math.max(40, Math.min(600, vecs.length * 2)), 3.2, 7, false),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: opacity == null ? 0.97 : opacity })
+        );
+        grp.add(tube);
+        // knots
+        if (SHOWPTS) {
+          (line.codes || []).forEach((code, i) => {
+            const k = line.knots && line.knots[i];
+            if (k == null || !line.points[k]) return;
+            const p = line.points[k];
+            const dot = new THREE.Mesh(new THREE.SphereGeometry(3.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            dot.position.set(p[0], p[1], p[2]); grp.add(dot);
+            if (LABELS) {
+              const sp = sprite(code, color);
+              sp.position.set(p[0] + 8, p[1] + 8, p[2]);
+              grp.add(sp);
+            }
+          });
+        }
+      });
+    });
+    scene.add(grp);
+    state.groups.push(grp);
+    return grp;
+  }
+
+  const loader = new THREE.GLTFLoader();
+  const base = '/data/acu361/';
+  const MERURL = q.get('data') || (base + 'meridians.json');
+  Promise.all([
+    new Promise((res, rej) => loader.load(base + 'skin.glb', g => res(g), undefined, rej)),
+    fetch(MERURL).then(r => r.json()),
+    fetch(base + 'points.json').then(r => r.json())
+  ]).then(([gltf, mers, pts]) => {
+    state.mers = mers.meridians;
+    state.pts = pts.points;
+    state.byId = new Map(pts.points.map(p => [p.id, p]));
+    if (SHOWSKIN) {
+      gltf.scene.traverse(o => {
+        if (o.isMesh) {
+          o.material = new THREE.MeshStandardMaterial({
+            color: 0xf2e2d2, roughness: 0.85, metalness: 0.02,
+            transparent: true, opacity: 0.94, side: THREE.DoubleSide
+          });
+        }
+      });
+      scene.add(gltf.scene);
+    }
+    if (ALL) {
+      Object.keys(state.mers).forEach(id => addMeridian(id, state.mers[id].lines, 0.35));
+    } else {
+      addMeridian(MI, state.mers[MI].lines, 1);
+    }
+    const arr = Array.isArray(state.mers[MI].lines[SIDE]) ? state.mers[MI].lines[SIDE] : [state.mers[MI].lines[SIDE]];
+    const lines = arr.map((l, i) => 'seg' + i + ' ' + (l.id || '') + ': ' + (l.codes || []).join(' ')).join('\n');
+    hud.textContent = MI + ' / ' + SIDE + '\n' + lines + '\n\nview=' + view;
+    render();
+  }).catch(err => { hud.textContent = 'LOAD ERROR\n' + (err && err.message || err); console.error(err); });
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    render();
+  });
+
+  function render() {
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  controls.addEventListener('change', render);
+  render();
+})();
+</script>
+</body>
+</html>

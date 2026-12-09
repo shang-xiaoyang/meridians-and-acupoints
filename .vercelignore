@@ -1,0 +1,9 @@
+.git
+node_modules
+tools
+netlify.toml
+start.bat
+.vercelignore
+app
+.tools
+dist

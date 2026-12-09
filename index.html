@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#07101d" />
+<title>人体经络穴位 · 真实 3D 解剖图谱 | 361 经穴 + 奇穴 · WHO 标准坐标</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ========== 顶部栏 ========== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-seal">经</div>
+      <div class="brand-text">
+        <h1>人体经络穴位 · 真实 3D 解剖图谱</h1>
+        <p><span class="dot-live"></span> 真实解剖人体 · WHO 标准坐标 · 361 经穴 + 奇穴 · 360° 旋转</p>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+      </svg>
+      <input id="search" type="text" autocomplete="off" spellcheck="false"
+             placeholder="搜索穴位 / 拼音 / 编号，如 合谷、Hegu、LI4" />
+      <kbd class="search-kbd">/</kbd>
+      <div id="search-results" class="search-results" hidden></div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-home" class="btn btn-ghost" title="今日 · 养生提醒与学习">
+        <svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M9.5 20v-6h5v6"/></svg>
+        <span>今日</span>
+      </button>
+      <button id="btn-reset" class="btn btn-ghost" title="复位视角">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
+        <span>复位</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========== 左侧：经脉列表 ========== -->
+  <aside class="sidebar">
+    <div class="panel-head">
+      <label class="panel-title" for="meridian-select">十四经脉</label>
+      <span class="panel-sub" id="meridian-count">14 经 + 2 奇穴</span>
+    </div>
+
+    <div class="m-picker" id="m-picker">
+      <span class="m-picker-dot" aria-hidden="true"></span>
+      <select id="meridian-select" class="m-select" aria-label="选择经脉">
+        <option value="">全部经脉 · 显示 361 经穴</option>
+        <option value="EX">经外奇穴</option>
+      </select>
+      <span class="m-picker-caret" aria-hidden="true">▾</span>
+      <button class="m-picker-clear" id="m-picker-clear" type="button" title="取消经脉高亮，显示全部穴位" hidden>✕</button>
+    </div>
+
+    <div class="meridian-scroll" id="meridian-list"></div>
+
+    <div class="sidebar-foot">
+      <div class="stat">
+        <strong id="stat-points">363</strong>
+        <span>穴位</span>
+      </div>
+      <div class="stat">
+        <strong>14</strong>
+        <span>经脉</span>
+      </div>
+      <div class="stat">
+        <strong>真实</strong>
+        <span>解剖模型</span>
+      </div>
+    </div>
+    <div class="attribution">定位参照 GB/T 12346-2021 · 坐标：Acu361（CC BY-SA 4.0）· 人体：Z-Anatomy</div>
+  </aside>
+
+  <!-- ========== 中间：3D 画布 ========== -->
+  <main class="stage">
+    <!-- 知识板块常驻入口：不再藏在顶栏下拉里 -->
+    <nav class="kn-row" id="kn-row" aria-label="知识板块">
+      <button class="kn-card pulse" data-kn="pulse" type="button">
+        <span class="kn-ico pulse">脉</span>
+        <span class="kn-txt"><b>脉诊</b><em>寸关尺 · 28 脉</em></span>
+      </button>
+      <button class="kn-card classics" data-kn="classics" type="button">
+        <span class="kn-ico classics">经</span>
+        <span class="kn-txt"><b>经典</b><em>内经 · 伤寒</em></span>
+      </button>
+      <button class="kn-card wuxing" data-kn="wuxing" type="button">
+        <span class="kn-ico wuxing">行</span>
+        <span class="kn-txt"><b>五行</b><em>流注 · 开穴</em></span>
+      </button>
+    </nav>
+
+    <div class="stage-toolbar">
+      <div class="seg-tabs" id="view-tabs">
+        <button class="seg active" data-view="front">正面</button>
+        <button class="seg" data-view="back">背面</button>
+        <button class="seg" data-view="left">左侧</button>
+        <button class="seg" data-view="right">右侧</button>
+        <button class="seg" data-view="top">顶视</button>
+        <button class="seg" data-view="bottom">底视</button>
+      </div>
+
+      <div class="tool-group" id="region-group">
+        <button class="tool" data-region="head">头面</button>
+        <button class="tool" data-region="chest">胸腹</button>
+        <button class="tool" data-region="back">腰背</button>
+        <button class="tool" data-region="arm">上肢</button>
+        <button class="tool" data-region="hand">手部</button>
+        <button class="tool" data-region="leg">下肢</button>
+        <button class="tool" data-region="foot">足部</button>
+      </div>
+
+      <div class="tool-group" id="layer-group">
+        <button class="tool on" data-layer="skin" title="皮肤">皮肤</button>
+        <button class="tool" data-layer="bone" title="骨骼（首次点击加载约 14 MB）">骨骼</button>
+        <button class="tool" data-layer="muscle" title="肌肉（首次点击加载约 19 MB）">肌肉</button>
+        <button class="tool" data-layer="organ" title="脏腑（首次点击加载约 7 MB）">脏腑</button>
+        <button class="tool on" data-layer="points" title="显示 / 隐藏全部穴位">穴位</button>
+        <button class="tool" id="btn-xray" title="透视：皮肤变淡，穴位穿透显示，可看到手臂内侧等被遮挡的穴位">透视</button>
+      </div>
+
+      <div class="zoom-group">
+        <button class="tool sq" id="zoom-out" title="缩小">−</button>
+        <button class="tool sq" id="zoom-in" title="放大">+</button>
+      </div>
+    </div>
+
+    <div class="viewport" id="viewport">
+      <canvas id="c3d"></canvas>
+
+      <div class="tooltip" id="tooltip" hidden>
+        <div class="tt-name"></div>
+        <div class="tt-meta"></div>
+      </div>
+
+      <div class="view-badge" id="view-badge">正面</div>
+      <button class="tool layer-fab" id="btn-layers" type="button" title="皮肤 / 骨骼 / 肌肉 / 脏腑 / 穴位 / 透视">图层</button>
+      <button class="atlas-return" id="atlas-return" hidden title="返回刚才的学习内容">
+        <span class="ar-chev">‹</span>
+        <span id="atlas-return-text">返回</span>
+      </button>
+      <button class="tool immersive-btn" id="btn-immersive" title="全屏查看人体" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
+        <span class="imm-label">全屏</span>
+      </button>
+      <div class="hint" id="hint">左键拖动旋转 · 滚轮缩放 · 右键平移 · 点击穴位查看详情</div>
+      <div class="locate-toast" id="locate-toast" hidden></div>
+
+      <div class="layer-legend" id="organ-legend" hidden>
+        <span><i style="background:#b03227"></i>心</span>
+        <span><i style="background:#d98b96"></i>肺</span>
+        <span><i style="background:#7d4028"></i>肝</span>
+        <span><i style="background:#5c7a32"></i>胆</span>
+        <span><i style="background:#b06f42"></i>胃</span>
+        <span><i style="background:#6f477f"></i>脾</span>
+        <span><i style="background:#bf9450"></i>胰</span>
+        <span><i style="background:#654438"></i>肾</span>
+        <span><i style="background:#b37d5a"></i>肠</span>
+      </div>
+
+      <div class="demo-badge" id="demo-badge" hidden>
+        <span class="demo-dot"></span>
+        <span id="demo-text"></span>
+        <button id="demo-stop">停止</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========== 右侧：详情面板 ========== -->
+  <aside class="detail" id="detail">
+    <div class="detail-empty" id="detail-empty">
+      <div class="empty-row">
+        <div class="empty-orb" aria-hidden="true"></div>
+        <div class="empty-txt">
+          <h3>选择一处穴位</h3>
+          <p>点击铜人身上的光点，查看<b>定位</b>、<b>取穴方法</b>、<b>功效</b>与<b>主治</b>；也可从左侧经脉下拉选经。</p>
+        </div>
+      </div>
+      <div class="empty-tips">
+        <span>🖱 左键旋转</span>
+        <span>🔍 滚轮缩放</span>
+        <span>✋ 右键平移</span>
+      </div>
+    </div>
+
+    <!-- 经络详情 -->
+    <div class="detail-body" id="detail-meridian" hidden>
+      <div class="detail-head">
+        <div class="d-code" id="dm-code">LU</div>
+        <div class="d-title">
+          <h2 id="dm-name">手太阴肺经</h2>
+          <p id="dm-sub"></p>
+        </div>
+        <button class="d-close" id="dm-close" title="关闭">✕</button>
+      </div>
+      <section class="d-block" style="border-left-color:var(--accent)">
+        <h4><i class="ic-loc">☯</i>循行概要</h4>
+        <p id="dm-desc"></p>
+      </section>
+      <div class="dm-points-head">
+        <span>本经穴位</span><span id="dm-count" class="dm-badge">11</span>
+      </div>
+      <div class="dm-points" id="dm-points"></div>
+      <div class="d-actions" style="margin-top:16px">
+        <button class="btn btn-primary" id="dm-play">▶ 播放循行</button>
+      </div>
+    </div>
+
+    <!-- 穴位详情 -->
+    <div class="detail-body" id="detail-body" hidden>
+      <div class="detail-head">
+        <div class="d-code" id="d-code">LU1</div>
+        <div class="d-title">
+          <h2 id="d-name">中府</h2>
+          <p id="d-pinyin">Zhōngfǔ</p>
+        </div>
+        <button class="d-close" id="d-close" title="关闭">✕</button>
+      </div>
+
+      <button class="d-meridian" id="d-meridian">
+        <span class="mdot" id="d-mdot"></span>
+        <span id="d-mname">手太阴肺经</span>
+        <span class="d-arrow">查看循行 →</span>
+      </button>
+
+      <div class="d-blocks">
+        <section class="d-block">
+          <h4><i class="ic-loc">◎</i>定位</h4>
+          <p id="d-loc"></p>
+        </section>
+        <section class="d-block" style="border-left-color:#c9a0ff">
+          <h4><i class="ic-loc">❖</i>穴位属性（特定穴）</h4>
+          <p id="d-special"></p>
+        </section>
+        <section class="d-block" style="border-left-color:#5ec8ff">
+          <h4><i class="ic-find">📍</i>取穴要点</h4>
+          <p id="d-find"></p>
+        </section>
+        <section class="d-block" style="border-left-color:#9fe8ff">
+          <h4><i class="ic-find">🦴</i>解剖参照（官方）</h4>
+          <p id="d-anatomy"></p>
+        </section>
+        <section class="d-block">
+          <h4><i class="ic-eff">✦</i>功效</h4>
+          <p id="d-eff"></p>
+        </section>
+        <section class="d-block">
+          <h4><i class="ic-ind">✚</i>主治</h4>
+          <p id="d-ind"></p>
+        </section>
+        <section class="d-block" style="border-left-color:#7fd1b9">
+          <h4><i class="ic-eff">⚯</i>常用配伍</h4>
+          <div id="d-peiwu" class="d-peiwu"></div>
+        </section>
+        <section class="d-block" style="border-left-color:#ff8fa3">
+          <h4><i class="ic-ind">♡</i>按之疼痛可能提示</h4>
+          <p id="d-pain"></p>
+        </section>
+        <section class="d-block">
+          <h4><i class="ic-ops">✋</i>操作建议</h4>
+          <p id="d-ops"></p>
+        </section>
+      </div>
+
+      <div class="d-actions">
+        <button class="btn btn-primary" id="d-flow">▶ 播放本经循行</button>
+        <button class="btn btn-ghost" id="d-focus">⌖ 聚焦本穴</button>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<!-- ========== 五行 · 运气 ========== -->
+<div class="wx-modal" id="wx-modal" hidden>
+  <div class="wx-card" role="dialog" aria-modal="true" aria-label="五行与运气">
+    <div class="kn-bar">
+      <button class="kn-back" data-kn-back="wuxing" title="返回 3D 图谱">‹ 图谱</button>
+      <div class="kn-path"><span>知识</span><i>›</i><b>五行 · 运气</b><i>›</i><em class="kn-current">子午流注</em></div>
+      <div class="kn-switch-wrap">
+        <button class="kn-switch" data-kn-menu aria-haspopup="menu" aria-expanded="false">切换 ▾</button>
+        <div class="kn-menu kn-menu-sm" hidden role="menu">
+          <button class="kn-item" data-kn="pulse">脉诊 · 寸关尺</button>
+          <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
+          <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
+        </div>
+      </div>
+      <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
+    </div>
+    <header class="wx-head">
+      <div>
+        <h2>五行 · 运气</h2>
+        <p>子午流注 · 五行归属 · 五运六气（中医基础理论，学习参考）</p>
+      </div>
+      <button class="d-close" id="wx-close" title="关闭">✕</button>
+    </header>
+    <nav class="wx-tabs" id="wx-tabs">
+      <button class="wx-tab active" data-wx-tab="shichen">子午流注</button>
+      <button class="wx-tab" data-wx-tab="kaixue">今日开穴</button>
+      <button class="wx-tab" data-wx-tab="wuxing">五行总览</button>
+      <button class="wx-tab" data-wx-tab="yunqi">五运六气</button>
+      <button class="wx-tab" data-wx-tab="demo">运行演示</button>
+    </nav>
+    <div class="wx-body">
+      <section class="wx-pane" id="wx-shichen"></section>
+      <section class="wx-pane" id="wx-kaixue" hidden></section>
+      <section class="wx-pane" id="wx-wuxing" hidden></section>
+      <section class="wx-pane" id="wx-yunqi" hidden></section>
+      <section class="wx-pane" id="wx-demo" hidden>
+        <div class="demo-card">
+          <div class="demo-ico">呼</div>
+          <div class="demo-info">
+            <h3>腹式呼吸</h3>
+            <p>吸气时膈肌下降、腹壁<b>向前</b>隆起（不是向后收）；呼气时膈肌回升、腹壁回落。侧视最清楚。</p>
+            <button class="btn btn-primary" data-demo="breath">▶ 在人体上演示</button>
+          </div>
+        </div>
+        <div class="demo-card">
+          <div class="demo-ico">周</div>
+          <div class="demo-info">
+            <h3>小周天（任督循环）</h3>
+            <p>吸气沿<b>督脉</b>自会阴沿脊背<b>上行</b>至百会，呼气沿<b>任脉</b>自百会沿胸腹<b>下行</b>回会阴，后升前降、循环一周。</p>
+            <button class="btn btn-primary" data-demo="orbit">▶ 在人体上演示</button>
+          </div>
+        </div>
+        <div class="wx-note">演示为传统练功与呼吸训练的示意动画，用于理解方向与部位，不代替专业指导；如有疾病请遵医嘱。</div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 脉诊 · 寸关尺 ========== -->
+<div class="wx-modal pulse-modal" id="pulse-modal" hidden>
+  <div class="wx-card pulse-card" role="dialog" aria-modal="true" aria-label="寸口脉诊">
+    <div class="kn-bar">
+      <button class="kn-back" data-kn-back="pulse" title="返回 3D 图谱">‹ 图谱</button>
+      <div class="kn-path"><span>知识</span><i>›</i><b>脉诊 · 寸关尺</b><i>›</i><em class="kn-current">切诊操作</em></div>
+      <div class="kn-switch-wrap">
+        <button class="kn-switch" data-kn-menu aria-haspopup="menu" aria-expanded="false">切换 ▾</button>
+        <div class="kn-menu kn-menu-sm" hidden role="menu">
+          <button class="kn-item" data-kn="pulse">脉诊 · 寸关尺</button>
+          <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
+          <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
+        </div>
+      </div>
+      <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
+    </div>
+    <header class="wx-head">
+      <div>
+        <h2>寸口脉诊 · 寸关尺</h2>
+        <p>切诊操作（GB/T 40665.4-2021）· 寸关尺分候与脉象（传统理论）</p>
+      </div>
+      <button class="d-close" id="pulse-close" title="关闭">✕</button>
+    </header>
+    <nav class="wx-tabs" id="pulse-tabs">
+      <button class="wx-tab active" data-pulse-tab="gb">切诊操作</button>
+      <button class="wx-tab" data-pulse-tab="positions">寸关尺分候</button>
+      <button class="wx-tab" data-pulse-tab="pulses">脉象速查</button>
+    </nav>
+    <div class="wx-body">
+      <section class="wx-pane" id="pulse-gb"></section>
+      <section class="wx-pane" id="pulse-positions" hidden></section>
+      <section class="wx-pane" id="pulse-pulses" hidden></section>
+    </div>
+  </div>
+</div>
+
+<!-- 脉象波形：点击脉象速查里的任一脉打开，心电监护样式动画 -->
+<div class="wx-modal pulse-wave-modal" id="pulse-wave-modal" hidden>
+  <div class="wx-card pulse-wave-card" role="dialog" aria-modal="true" aria-label="脉象波形示意">
+    <div class="kn-bar">
+      <button class="kn-back" id="pw-back" title="返回脉诊">‹ 脉诊</button>
+      <div class="kn-path"><span>知识</span><i>›</i><b>脉诊</b><i>›</i><em>脉象波形</em></div>
+      <button class="kn-reset" id="pw-reset" title="重新播放波形">⟲ 重播</button>
+    </div>
+    <header class="wx-head pw-head">
+      <div>
+        <h2><span id="pw-name">浮脉</span> <span class="pw-cat" id="pw-cat">脉位</span></h2>
+        <p id="pw-feat">轻取即得，重按稍减而不空</p>
+      </div>
+      <button class="d-close" id="pulse-wave-close" title="关闭">✕</button>
+    </header>
+    <div class="wx-body pw-body">
+      <div class="pw-six">
+        <div class="pw-six-head">
+          <span>寸口六部 · 左右手脏腑分候 <i>传统理论</i></span>
+          <button class="pw-triple" id="pw-triple" aria-pressed="false">三部同屏</button>
+        </div>
+        <div class="pw-six-grid" id="pw-six-grid"></div>
+        <div class="pw-six-edit" id="pw-six-edit"></div>
+        <div class="pw-six-summary" id="pw-six-summary"></div>
+        <div class="pw-six-note">点部位可单独设置该部脉象；同一脉象在不同部位的波形相同，只有幅度与传导先后的差异。分候见《脉经》《中医诊断学》教材，不是 GB/T 40665.4 的条款。</div>
+      </div>
+      <div class="pw-monitor" id="pw-monitor">
+        <canvas id="pw-canvas"></canvas>
+        <div class="pw-monitor-head">
+          <span class="pw-live"><i></i>LIVE</span>
+          <span class="pw-where" id="pw-where">左手 · 寸 · 心 / 心包</span>
+          <span id="pw-rate">75 次/分</span>
+        </div>
+        <div class="pw-monitor-foot" id="pw-foot">脉波示意 · 非真实测量</div>
+      </div>
+      <div class="pw-grid">
+        <div class="pw-depth">
+          <div class="pw-depth-title">指力与脉位（传统取脉层次）</div>
+          <div id="pw-depth-bars"></div>
+        </div>
+        <div class="pw-info" id="pw-pos-info"></div>
+      </div>
+      <div class="pw-info pw-pulse-info" id="pw-info"></div>
+      <div class="pw-actions">
+        <button class="btn" id="pw-prev">‹ 上一脉</button>
+        <button class="btn" id="pw-toggle">❚❚ 暂停</button>
+        <button class="btn" id="pw-next">下一脉 ›</button>
+        <button class="btn btn-primary" id="pw-locate">⌖ 在 3D 看左手寸口</button>
+      </div>
+      <div class="wx-note">波形依据脉位、脉率、脉力、脉形、流利度与节律等要素生成，是帮助理解脉象的<b>示意动画</b>，不是实测数据，也不能据此自我诊断。浮、沉、伏、牢主要体现取脉层次，波形形状本来就相近；迟、数、疾、促、结、代、滑、涩等则直接改变节律或波形。脉诊须四诊合参，异常脉象请及时就医。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 经典 · 内经与伤寒 ========== -->
+<div class="wx-modal classics-modal" id="classics-modal" hidden>
+  <div class="wx-card classics-card" role="dialog" aria-modal="true" aria-label="黄帝内经与伤寒论">
+    <div class="kn-bar">
+      <button class="kn-back" data-kn-back="classics" title="返回 3D 图谱">‹ 图谱</button>
+      <div class="kn-path"><span>知识</span><i>›</i><b>经典 · 养生与辨证</b><i>›</i><em class="kn-current">四气调神</em></div>
+      <div class="kn-switch-wrap">
+        <button class="kn-switch" data-kn-menu aria-haspopup="menu" aria-expanded="false">切换 ▾</button>
+        <div class="kn-menu kn-menu-sm" hidden role="menu">
+          <button class="kn-item" data-kn="pulse">脉诊 · 寸关尺</button>
+          <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
+          <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
+        </div>
+      </div>
+      <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
+    </div>
+    <header class="wx-head">
+      <div>
+        <h2>经典 · 养生与辨证</h2>
+        <p>四气调神 · 十二官 · 六经辨证 · 八纲 · 病机十九条 · 脏气法时（原文学习，非诊疗建议）</p>
+      </div>
+      <button class="d-close" id="classics-close" title="关闭">✕</button>
+    </header>
+    <nav class="wx-tabs" id="classics-tabs">
+      <button class="wx-tab active" data-classics-tab="seasons">四气调神</button>
+      <button class="wx-tab" data-classics-tab="officials">十二官</button>
+      <button class="wx-tab" data-classics-tab="six">六经辨证</button>
+      <button class="wx-tab" data-classics-tab="eight">八纲辨证</button>
+      <button class="wx-tab" data-classics-tab="bingji">病机十九条</button>
+      <button class="wx-tab" data-classics-tab="zangqi">脏气法时</button>
+    </nav>
+    <div class="wx-body">
+      <section class="wx-pane" id="classics-seasons"></section>
+      <section class="wx-pane" id="classics-officials" hidden></section>
+      <section class="wx-pane" id="classics-six" hidden></section>
+      <section class="wx-pane" id="classics-eight" hidden></section>
+      <section class="wx-pane" id="classics-bingji" hidden></section>
+      <section class="wx-pane" id="classics-zangqi" hidden></section>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 首页 / 课程 / 设置（覆盖层，APP 与网页共用） ========== -->
+<div class="shell-view" id="shell-view" hidden>
+  <header class="shell-head">
+    <div class="shell-title">
+      <div class="brand-seal sm">经</div>
+      <div>
+        <h1 id="shell-h1">今日</h1>
+        <p id="shell-sub">经络穴位 · 养生与学习</p>
+      </div>
+    </div>
+    <div class="shell-head-actions">
+      <button class="btn btn-ghost" id="shell-goto-atlas" title="返回 3D 图谱">
+        <svg viewBox="0 0 24 24"><path d="M12 3v18M5 8l7-5 7 5v13H5z"/></svg>
+        <span>图谱</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="shell-scroll" id="shell-scroll">
+    <section class="shell-pane" id="pane-home"></section>
+    <section class="shell-pane" id="pane-course" hidden></section>
+    <section class="shell-pane" id="pane-settings" hidden></section>
+  </div>
+</div>
+
+<!-- 底部 Tab：常驻（不随外壳隐藏），手机端固定在视口底部 -->
+<nav class="shell-nav" id="shell-nav">
+  <button class="shell-nav-btn active" data-shell-tab="home">
+    <svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M9.5 20v-6h5v6"/></svg>
+    <span>今日</span>
+  </button>
+  <button class="shell-nav-btn" data-shell-tab="atlas">
+    <svg viewBox="0 0 24 24"><path d="M12 3v18M5 8l7-5 7 5v13H5z"/></svg>
+    <span>图谱</span>
+  </button>
+  <button class="shell-nav-btn" data-shell-tab="course">
+    <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h8M8 11h6"/></svg>
+    <span>课程</span>
+  </button>
+  <button class="shell-nav-btn" data-shell-tab="settings">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+    <span>设置</span>
+  </button>
+</nav>
+</div>
+
+<!-- 首次启动隐私同意：同意前不初始化 3D、不申请通知权限 -->
+<div id="privacy-consent" class="consent-mask" hidden>
+  <div class="consent-card" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+    <div class="consent-seal">经</div>
+    <h2 id="consent-title">欢迎使用「经络穴位」</h2>
+    <p>使用前请阅读<a href="privacy.html" target="_blank" rel="noopener">《隐私政策》</a>。我们不会收集或上传你的个人信息，学习进度只保存在本机。</p>
+    <p class="consent-note">通知权限只会在你主动开启提醒时申请，首次启动不会弹出。</p>
+    <div class="consent-actions">
+      <button type="button" class="btn" data-consent="deny">不同意，退出</button>
+      <button type="button" class="btn btn-primary" data-consent="agree">同意并继续</button>
+    </div>
+  </div>
+</div>
+
+<!-- 应用内隐私政策（iframe 打开，避免整页跳转丢失原生安全区变量） -->
+<div id="privacy-modal" class="privacy-modal" hidden>
+  <div class="privacy-modal-head">
+    <b>隐私政策</b>
+    <button type="button" class="btn" data-act="privacy-close">关闭</button>
+  </div>
+  <iframe id="privacy-frame" class="privacy-frame" title="隐私政策" src="about:blank"></iframe>
+</div>
+
+<!-- 3D 引擎 -->
+<script src="js/vendor/three.min.js"></script>
+<script src="js/vendor/OrbitControls.js"></script>
+<script src="js/vendor/GLTFLoader.js"></script>
+<!-- 五行 / 运气理论数据 -->
+<script src="js/wuxing.js"></script>
+<!-- 脉诊（切诊）页面 -->
+<script src="js/pulse.js"></script>
+<!-- 经典（内经 / 伤寒论）页面 -->
+<script src="js/classics.js"></script>
+<!-- 穴位配伍（教材通行配伍，非国标） -->
+<script src="js/peiwu.js"></script>
+<!-- 历法：二十四节气与时辰养生 -->
+<script src="js/almanac.js"></script>
+<!-- 学习课程与题库 -->
+<script src="js/course-data.js"></script>
+<!-- 数据 -->
+<script src="js/data/meridians.js"></script>
+<script src="js/data/points-1.js"></script>
+<script src="js/data/points-2.js"></script>
+<script src="js/data/points-3.js"></script>
+<script src="js/data/points-4.js"></script>
+<!-- 3D 应用 -->
+<script src="js/app3d.js"></script>
+<!-- 首页 / 课程 / 设置 / 定时提醒 -->
+<script src="js/app-shell.js"></script>
+</body>
+</html>

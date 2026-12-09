@@ -1,0 +1,18 @@
+{
+  "appId": "com.xueweibiao.atlas",
+  "appName": "经络穴位",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_acupoint",
+      "iconColor": "#4FD1FF"
+    }
+  }
+}

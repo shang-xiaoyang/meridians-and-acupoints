@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WebView 渲染开关：关闭 WebGL 垃圾回收，避免大尺寸 3D 画布在部分机型上导致渲染进程崩溃 -->
+<resources>
+    <string name="config_WebViewDisableWebGLGC">true</string>
+</resources>

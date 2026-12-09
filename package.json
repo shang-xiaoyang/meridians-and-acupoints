@@ -1,0 +1,10 @@
+{
+  "name": "jingluo-acupoint-atlas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "人体经络穴位交互图谱：363 穴 · 十四经脉 · 缩放平移 · 循行流光动画",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "validate": "node tools/validate.js"
+  }
+}

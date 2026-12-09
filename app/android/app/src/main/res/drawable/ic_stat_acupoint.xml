@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 通知栏小图标：单色（白）+ 透明背景，避免安卓显示成灰方块 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2.6a9.4,9.4 0 1,0 0,18.8a9.4,9.4 0 0,0 0,-18.8zM12,4.4a7.6,7.6 0 1,1 0,15.2a7.6,7.6 0 0,1 0,-15.2z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,8.2a3.8,3.8 0 1,0 0,7.6a3.8,3.8 0 0,0 0,-7.6z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.1,1.2h1.8v3.1h-1.8zM11.1,19.7h1.8v3.1h-1.8zM1.2,11.1h3.1v1.8h-3.1zM19.7,11.1h3.1v1.8h-3.1z" />
+</vector>

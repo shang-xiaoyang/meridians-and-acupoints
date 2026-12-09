@@ -1,0 +1,24 @@
+data/acu361 — 第三方数据与模型的署名与许可
+================================================
+
+本目录下的穴位坐标与经脉路径、人体与解剖网格来自以下项目，按各自许可使用。
+再分发（包括打进安装包）时请保留本文件与下列署名。
+
+1. Acu361 — 穴位坐标与经脉路径
+   作者：Zhang, Reese, He, Zhu（Purdue University）
+   来源：https://github.com/Elwyn921/Acu361
+   DOI：10.5281/zenodo.24448101
+   许可：Creative Commons Attribution-ShareAlike 4.0 International
+         https://creativecommons.org/licenses/by-sa/4.0/
+   本项目改动：抽取 361 个经穴及印堂、太阳的坐标与经脉路径；中文释义、
+   取穴要点、配伍等文字为本项目自行整理，不属于 Acu361 原文。
+
+2. Z-Anatomy / BodyParts3D — 人体皮肤、骨骼、肌肉、脏腑网格
+   来源：https://www.z-anatomy.com/
+         https://lifesciencedb.jp/bp3d/（BodyParts3D, © DBCLS 日本）
+   许可：CC BY-SA 4.0；BodyParts3D 为 CC BY-SA 2.1 Japan
+   本项目改动：网格重新打包为 GLB、合并材质，并做中文器官命名映射。
+
+说明：上述数据与模型保持 CC BY-SA 4.0（及 2.1 JP）许可；本应用的界面、
+交互代码与自撰文字为独立内容。CC BY-SA 允许商业使用，但要求署名、标明
+修改，并以相同方式共享改编后的数据/模型。
