@@ -2182,13 +2182,15 @@
   }
 
   /* 底部 Tab 实测高度：3D 页面（含全屏）在手机上要在底部给它让位。
-     同时把高度（含底部安全区）写进 --app-bottom，可滚动页面据此在底部留白，
-     避免最后一段内容被固定 Tab 压住（以前这里没留白，滚到底会盖住详情） */
+     只写 --tab-h，供 .app / .shell-scroll 的底部留白使用。
+     注意：千万别把 --app-bottom 也写成 Tab 高度——原生按 --app-bottom 给 Tab 自己加
+     padding-bottom，写进去就成了「测高度→抬高自己→再测更高」的自反馈，每点一次底栏
+     就多出 65px 空白（曾导致手机上界面一路往上跑）。--app-bottom 只由原生安全区负责。 */
   function syncTabBarHeight() {
     const nav = document.getElementById('shell-nav');
     const h = (nav && window.innerWidth <= 900) ? Math.round(nav.getBoundingClientRect().height) : 0;
-    document.documentElement.style.setProperty('--tab-h', h + 'px');
-    if (h > 0) document.documentElement.style.setProperty('--app-bottom', h + 'px');
+    const st = document.documentElement.style;
+    if (st.getPropertyValue('--tab-h') !== h + 'px') st.setProperty('--tab-h', h + 'px');
   }
 
   /* 手机浏览器地址栏伸缩 / 安卓键盘：用真实 innerHeight 更新页面高度变量 */

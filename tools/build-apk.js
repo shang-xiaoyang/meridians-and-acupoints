@@ -41,6 +41,12 @@ const buildTools = path.join(tools, 'android-sdk', 'build-tools', '34.0.0');
 const distDir = path.join(root, 'dist');
 fs.mkdirSync(distDir, { recursive: true });
 
+// 版本号以 build.gradle 为准，产物名自动跟随，避免手改两处不一致
+const gradleText = fs.existsSync(path.join(androidDir, 'app', 'build.gradle'))
+  ? fs.readFileSync(path.join(androidDir, 'app', 'build.gradle'), 'utf8') : '';
+const appVersion = (gradleText.match(/versionName\s+"([^"]+)"/) || [])[1] || '1.0';
+const apkName = 'xueweibiao-' + appVersion + '.apk';
+
 /* 签名口令不写进仓库：优先读环境变量 XWB_KS_PASS，其次读本机 app/android/keystore.properties（已 gitignore） */
 function keystoreConfig() {
   const propsPath = path.join(androidDir, 'keystore.properties');
@@ -71,7 +77,7 @@ if (mode === 'release') {
   // 未签名产物 → zipalign → 用 app/android/xueweibiao-release.jks 签名
   const ks = keystoreConfig();
   const unsigned = path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'app-release-unsigned.apk');
-  const out = path.join(distDir, 'xueweibiao-1.0.apk');
+  const out = path.join(distDir, apkName);
   run(path.join(buildTools, 'zipalign.exe'), ['-p', '-f', '4', unsigned, out], root);
   run(path.join(buildTools, 'apksigner.bat'), [
     'sign',
@@ -85,7 +91,7 @@ if (mode === 'release') {
   console.log('\nAPK: ' + out);
 } else {
   const apk = path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
-  const out = path.join(distDir, 'xueweibiao-1.0-debug.apk');
+  const out = path.join(distDir, apkName.replace('.apk','-debug.apk'));
   fs.copyFileSync(apk, out);
   console.log('\nAPK: ' + out);
 }

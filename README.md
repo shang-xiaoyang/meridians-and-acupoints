@@ -83,11 +83,13 @@ Windows 也可直接双击 `start.bat`（自动开服并打开浏览器）。
 `app/` 是 Capacitor 壳，把整个站点（含 4 个 GLB，约 41 MB）打进 APK，**装好即离线可用**，不需要联网或电脑开服。
 
 ```bash
-node tools/build-apk.js           # debug 版 → dist/xueweibiao-1.0-debug.apk
-node tools/build-apk.js release   # 签名 release 版 → dist/xueweibiao-1.0.apk（需自备签名密钥，见下）
+node tools/build-apk.js           # debug 版 → dist/xueweibiao-<版本>-debug.apk
+node tools/build-apk.js release   # 签名 release 版 → dist/xueweibiao-<版本>.apk（需自备签名密钥，见下）
 ```
 
 签名密钥与口令**不进仓库**（`.gitignore` 已排除 `*.jks`、`*.keystore`、`keystore.properties`）：把 keystore 放到 `app/android/xueweibiao-release.jks`，在 `app/android/keystore.properties` 里写 `storeFile / keyAlias / storePassword / keyPassword`，或直接设置环境变量 `XWB_KS_PASS`。签名文件请离线备份，换密钥后旧安装无法覆盖升级。
+
+版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`：`tools/build-apk.js` 会按 `versionName` 生成产物名（当前 1.1），商店升级要求 `versionCode` 递增。
 
 流程：`app/sync-web.js` 把根目录的 `index.html / css / js / data` 复制到 `app/www` → `cap copy android` → Gradle `assembleRelease` → zipalign + apksigner。
 
@@ -107,7 +109,7 @@ APK 信息：包名 `com.xueweibiao.atlas`，应用名「经络穴位」，minSd
 
 ### 上架应用商店（安卓）
 
-`dist/xueweibiao-1.0.apk` 是已签名 release 包，可作为各商店的安装包；上架前还要准备：
+`dist/xueweibiao-<版本>.apk` 是已签名 release 包，可作为各商店的安装包；上架前还要准备：
 
 1. **主体与备案**
    - 注册开发者账号：华为、小米、OPPO、vivo、荣耀、应用宝（腾讯）等；企业主体可选的类目和推广位通常更多。
