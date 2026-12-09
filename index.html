@@ -47,18 +47,21 @@
   <!-- ========== 左侧：经脉列表 ========== -->
   <aside class="sidebar">
     <div class="panel-head">
-      <label class="panel-title" for="meridian-select">十四经脉</label>
+      <span class="panel-title" id="meridian-label">十四经脉</span>
       <span class="panel-sub" id="meridian-count">14 经 + 2 奇穴</span>
     </div>
 
+    <!-- 自绘下拉：安卓 WebView 的原生 <select> 弹层是白底、行距很大，且无法跟随主题 -->
     <div class="m-picker" id="m-picker">
       <span class="m-picker-dot" aria-hidden="true"></span>
-      <select id="meridian-select" class="m-select" aria-label="选择经脉">
-        <option value="">全部经脉 · 显示 361 经穴</option>
-        <option value="EX">经外奇穴</option>
-      </select>
+      <button class="m-trigger" id="m-trigger" type="button"
+              aria-haspopup="listbox" aria-expanded="false" aria-controls="m-menu"
+              aria-labelledby="meridian-label m-trigger-text">
+        <span class="m-trigger-text" id="m-trigger-text">全部经脉 · 显示 361 经穴</span>
+      </button>
       <span class="m-picker-caret" aria-hidden="true">▾</span>
       <button class="m-picker-clear" id="m-picker-clear" type="button" title="取消经脉高亮，显示全部穴位" hidden>✕</button>
+      <div class="m-menu" id="m-menu" role="listbox" aria-labelledby="meridian-label" hidden></div>
     </div>
 
     <div class="meridian-scroll" id="meridian-list"></div>

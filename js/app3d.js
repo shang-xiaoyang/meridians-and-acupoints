@@ -2327,56 +2327,98 @@
     setText('stat-points', DETAIL.length);
   }
 
-  /* 十四经脉下拉：按前侧 / 背侧 / 任督分组，选中即与点列表等价地高亮整条经脉 */
+  /* 十四经脉下拉：按前侧 / 背侧 / 任督分组，选中即与点列表等价地高亮整条经脉。
+     用自绘面板替代原生 <select>：安卓 WebView 的原生弹层是白底大字距，无法跟随深色主题。 */
   function buildMeridianSelect() {
-    const sel = document.getElementById('meridian-select');
-    if (!sel) return;
+    const menu = document.getElementById('m-menu');
+    const trigger = document.getElementById('m-trigger');
+    const picker = document.getElementById('m-picker');
+    if (!menu || !trigger) return;
     const groups = [
       ['前侧（阴经）', MERIDIANS.filter(m => m.view !== 'b' && m.id !== 'CV' && m.id !== 'GV' && m.id !== 'EX')],
       ['背侧（阳经）', MERIDIANS.filter(m => m.view === 'b' && m.id !== 'CV' && m.id !== 'GV' && m.id !== 'EX')],
-      ['任督二脉', MERIDIANS.filter(m => m.id === 'CV' || m.id === 'GV')]
+      ['任督二脉', MERIDIANS.filter(m => m.id === 'CV' || m.id === 'GV')],
+      ['经外奇穴', MERIDIANS.filter(m => m.id === 'EX')]
     ];
-    const head = sel.querySelector('option[value=""]');
-    const frag = document.createDocumentFragment();
+    let html = `<button type="button" class="m-opt m-opt-all" role="option" data-id="" aria-selected="false">
+      <span class="mo-dot" style="--c:var(--accent)"></span>
+      <span class="mo-name">全部经脉</span><span class="mo-count">361 经穴</span></button>`;
     groups.forEach(([label, list]) => {
       if (!list.length) return;
-      const og = document.createElement('optgroup');
-      og.label = label;
+      html += `<div class="m-group" role="presentation">${label}</div>`;
       list.forEach(m => {
-        const o = document.createElement('option');
-        o.value = m.id;
-        o.textContent = `${m.name}（${m.count} 穴）`;
-        og.appendChild(o);
+        html += `<button type="button" class="m-opt" role="option" data-id="${m.id}" style="--c:${m.color}" aria-selected="false">
+          <span class="mo-dot"></span><span class="mo-name">${m.name}</span><span class="mo-count">${m.count} 穴</span></button>`;
       });
-      frag.appendChild(og);
     });
-    const extra = sel.querySelector('option[value="__extra"]');
-    if (extra) { extra.value = 'EX'; extra.textContent = '经外奇穴（2 穴）'; frag.appendChild(extra); }
-    if (head) sel.insertBefore(frag, head.nextSibling); else sel.appendChild(frag);
-    sel.addEventListener('change', () => {
-      const v = sel.value;
-      if (!v) { clearMeridian(); return; }
+    menu.innerHTML = html;
+
+    const isOpen = () => !menu.hidden;
+    function openMenu() {
+      menu.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      if (picker) picker.classList.add('open');
+      syncMeridianPicker();
+      const act = menu.querySelector('.m-opt.active');
+      if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+    }
+    function closeMenu() {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      if (picker) picker.classList.remove('open');
+    }
+    trigger.addEventListener('click', e => {
+      e.stopPropagation();
+      if (isOpen()) closeMenu(); else openMenu();
+    });
+    menu.addEventListener('click', e => {
+      const btn = e.target.closest('.m-opt');
+      if (!btn) return;
+      e.stopPropagation();
+      closeMenu();
+      const id = btn.dataset.id;
+      if (!id) { clearMeridian(); return; }
       // 「经外奇穴」直接走 selectMeridian('EX')：EX 本来就是经脉表里的一项
-      selectMeridian(v);
+      selectMeridian(id);
     });
+    // 点面板外 / Esc 关闭；滚动侧栏时也收起，避免面板悬在半空
+    document.addEventListener('click', e => {
+      if (isOpen() && !e.target.closest('#m-picker')) closeMenu();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && isOpen()) { closeMenu(); trigger.focus(); }
+    });
+    const list = document.getElementById('meridian-list');
+    if (list) list.addEventListener('scroll', closeMenu, { passive: true });
+
     const clr = document.getElementById('m-picker-clear');
-    if (clr) clr.addEventListener('click', e => { e.stopPropagation(); clearMeridian(); });
+    if (clr) clr.addEventListener('click', e => { e.stopPropagation(); closeMenu(); clearMeridian(); });
   }
 
   /* 下拉框与 3D 状态双向同步：点穴位 / 点列表 / 返回图谱 / 复位 都走这里 */
   function syncMeridianPicker() {
-    const sel = document.getElementById('meridian-select');
+    const triggerText = document.getElementById('m-trigger-text');
     const picker = document.getElementById('m-picker');
-    if (!sel) return;
+    const menu = document.getElementById('m-menu');
+    if (!triggerText) return;
     const m = byId.get(activeMeridian);
     // 选中了某穴：下拉显示该穴所属经脉（纯展示，不代表整条经脉高亮）
     const owner = !m && selectedCode ? byId.get((markersByCode.get(selectedCode) || [])[0]?.userData.ap.meridian) : null;
-    if (m) sel.value = m.id;
-    else if (owner) sel.value = owner.id;
-    else sel.value = '';
+    triggerText.textContent = m ? `${m.name} · ${m.count} 穴`
+      : owner ? `${owner.name} · 该穴所属`
+      : '全部经脉 · 显示 361 经穴';
     if (picker) {
       picker.classList.toggle('has-active', !!m);
       if (m) picker.style.setProperty('--mc', m.color);
+      else picker.style.removeProperty('--mc');
+    }
+    if (menu) {
+      menu.querySelectorAll('.m-opt').forEach(b => {
+        const on = m ? b.dataset.id === m.id : b.dataset.id === '';
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
     }
     const clr = document.getElementById('m-picker-clear');
     if (clr) clr.hidden = !m;
