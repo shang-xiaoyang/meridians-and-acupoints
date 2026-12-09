@@ -121,15 +121,6 @@
         <button class="tool" data-region="foot">足部</button>
       </div>
 
-      <div class="tool-group" id="layer-group">
-        <button class="tool on" data-layer="skin" title="皮肤">皮肤</button>
-        <button class="tool" data-layer="bone" title="骨骼（首次点击加载约 14 MB）">骨骼</button>
-        <button class="tool" data-layer="muscle" title="肌肉（首次点击加载约 19 MB）">肌肉</button>
-        <button class="tool" data-layer="organ" title="脏腑（首次点击加载约 7 MB）">脏腑</button>
-        <button class="tool on" data-layer="points" title="显示 / 隐藏全部穴位">穴位</button>
-        <button class="tool" id="btn-xray" title="透视：皮肤变淡，穴位穿透显示，可看到手臂内侧等被遮挡的穴位">透视</button>
-      </div>
-
       <div class="zoom-group">
         <button class="tool sq" id="zoom-out" title="缩小">−</button>
         <button class="tool sq" id="zoom-in" title="放大">+</button>
@@ -145,7 +136,20 @@
       </div>
 
       <div class="view-badge" id="view-badge">正面</div>
-      <button class="tool layer-fab" id="btn-layers" type="button" title="皮肤 / 骨骼 / 肌肉 / 脏腑 / 穴位 / 透视">图层</button>
+      <!-- 图层入口：放在「正面」下方，点开是竖排 6 个结构开关，再点收起 -->
+      <button class="tool layer-toggle" id="btn-layers" type="button"
+              aria-haspopup="true" aria-expanded="false" aria-controls="layer-group" title="图层：打开 / 收起结构开关">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
+        <span>图层</span><span class="lt-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="layer-rail" id="layer-group" role="group" aria-label="图层：显示或隐藏人体结构">
+        <button class="tool" data-layer="skin" type="button" aria-pressed="true" title="皮肤：点击显示 / 隐藏人体皮肤">皮肤</button>
+        <button class="tool" data-layer="bone" type="button" aria-pressed="false" title="骨骼：首次点击加载约 14 MB，再点隐藏">骨骼</button>
+        <button class="tool" data-layer="muscle" type="button" aria-pressed="false" title="肌肉：首次点击加载约 19 MB，再点隐藏">肌肉</button>
+        <button class="tool" data-layer="organ" type="button" aria-pressed="false" title="脏腑：首次点击加载约 7 MB，再点隐藏">脏腑</button>
+        <button class="tool" data-layer="points" type="button" aria-pressed="true" title="穴位：显示 / 隐藏全部穴位">穴位</button>
+        <button class="tool" id="btn-xray" type="button" aria-pressed="false" title="透视：皮肤变淡，穴位穿透显示，可看到手臂内侧等被遮挡的穴位">透视</button>
+      </div>
       <button class="atlas-return" id="atlas-return" style="display:none" title="返回刚才的学习内容">
         <span class="ar-chev">‹</span>
         <span id="atlas-return-text">返回</span>

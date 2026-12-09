@@ -287,18 +287,6 @@
     return document.querySelector(`#layer-group .tool[data-layer="${name}"]`);
   }
 
-  function closeLayerSheet() {
-    const sheet = document.getElementById('layer-group');
-    if (!sheet) return;
-    const bar = document.querySelector('.stage-toolbar');
-    const left = bar ? bar.scrollLeft : 0;
-    sheet.classList.remove('open');
-    if (bar) {
-      bar.scrollLeft = left;
-      requestAnimationFrame(() => { bar.scrollLeft = left; });
-    }
-  }
-
   function applyLayers() {
     if (skinRoot) skinRoot.visible = layerOn.skin;
     if (markerGroup) markerGroup.visible = layerOn.points;
@@ -323,9 +311,13 @@
 
     document.querySelectorAll('#layer-group .tool[data-layer]').forEach(b => {
       b.classList.toggle('on', !!layerOn[b.dataset.layer]);
+      b.setAttribute('aria-pressed', layerOn[b.dataset.layer] ? 'true' : 'false');
     });
     const xrayBtn = document.getElementById('btn-xray');
-    if (xrayBtn) xrayBtn.classList.toggle('on', xrayMode);
+    if (xrayBtn) {
+      xrayBtn.classList.toggle('on', xrayMode);
+      xrayBtn.setAttribute('aria-pressed', xrayMode ? 'true' : 'false');
+    }
 
     const legend = document.getElementById('organ-legend');
     if (legend) legend.hidden = !layerOn.organ;
@@ -2438,33 +2430,31 @@
 
     document.querySelectorAll('#layer-group .tool[data-layer]').forEach(b => {
       if (!b.dataset.label) b.dataset.label = b.textContent.trim();
-      b.addEventListener('click', () => {
-        toggleLayer(b.dataset.layer);
-        closeLayerSheet();
-      });
+      b.addEventListener('click', () => toggleLayer(b.dataset.layer));
     });
 
-    const layerFab = document.getElementById('btn-layers');
-    if (layerFab) {
-      layerFab.addEventListener('click', e => {
+    // 「图层」入口：点一下展开竖排 6 个结构，再点收起；点面板外 / Esc 也收起
+    const layerToggle = document.getElementById('btn-layers');
+    const layerRail = document.getElementById('layer-group');
+    const setLayerOpen = open => {
+      if (!layerRail || !layerToggle) return;
+      layerRail.classList.toggle('open', open);
+      layerToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    if (layerToggle && layerRail) {
+      layerToggle.addEventListener('click', e => {
         e.stopPropagation();
-        const sheet = document.getElementById('layer-group');
-        if (!sheet) return;
-        const bar = document.querySelector('.stage-toolbar');
-        const left = bar ? bar.scrollLeft : 0;
-        sheet.classList.toggle('open');
-        if (bar) {
-          bar.scrollLeft = left;
-          requestAnimationFrame(() => { bar.scrollLeft = left; });
-        }
+        setLayerOpen(!layerRail.classList.contains('open'));
+      });
+      document.addEventListener('click', e => {
+        if (!layerRail.classList.contains('open')) return;
+        if (e.target.closest('#layer-group') || e.target.closest('#btn-layers')) return;
+        setLayerOpen(false);
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') setLayerOpen(false);
       });
     }
-    document.addEventListener('click', e => {
-      const sheet = document.getElementById('layer-group');
-      if (!sheet || !sheet.classList.contains('open')) return;
-      if (e.target.closest('#layer-group') || e.target.closest('#btn-layers')) return;
-      sheet.classList.remove('open');
-    });
 
     const xrayBtn = document.getElementById('btn-xray');
     if (xrayBtn) {
@@ -2472,7 +2462,6 @@
         xrayMode = !xrayMode;
         applyLayers();
         setMarkerStyle();
-        closeLayerSheet();
         showLocate(xrayMode
           ? '透视开启：皮肤变淡，穴位穿透显示（可看手臂内侧、背部等被遮挡处）'
           : '透视关闭');

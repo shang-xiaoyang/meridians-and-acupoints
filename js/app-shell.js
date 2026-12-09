@@ -320,6 +320,8 @@
 
   function setAtlasReturn(ctx) {
     atlasReturn = ctx || null;
+    // 返回按钮与「图层」入口都在画布左上角，有这个按钮时把图层入口下移一层
+    document.body.classList.toggle('has-atlas-return', !!atlasReturn);
     const btn = $('atlas-return');
     const text = $('atlas-return-text');
     if (!btn || !text) return;
@@ -831,12 +833,6 @@ SOFTWARE.</pre>
     if (privacyModal && !privacyModal.hidden) {
       privacyModal.hidden = true;
       document.body.classList.remove('consent-lock');
-      return;
-    }
-    // 移动端图层面板：返回键先收起
-    const layerSheet = $('layer-group');
-    if (layerSheet && layerSheet.classList.contains('open')) {
-      layerSheet.classList.remove('open');
       return;
     }
     // 脉象波形叠在脉诊页之上：先退回脉诊，再关脉诊

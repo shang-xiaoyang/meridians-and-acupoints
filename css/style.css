@@ -514,10 +514,62 @@ html[data-native="1"] .topbar::before{ height: var(--app-top, 0px); }
 .tool.on{ color: var(--accent); border-color: rgba(79,209,255,0.5); background: rgba(79,209,255,0.12); }
 .tool.sq{ width: 34px; padding: 0; justify-content: center; font-size: 18px; }
 .zoom-group{ margin-left: auto; display: flex; align-items: center; gap: 6px; }
-@media (min-width: 901px){
-  #layer-group{ padding-left: 12px; border-left: 1px solid var(--stroke); }
-}
 .zoom-val{ font-size: 12px; color: var(--txt-faint); min-width: 44px; text-align: center; font-variant-numeric: tabular-nums;}
+
+/* ---------- 图层开关（正面下方） ----------
+   入口常驻；点一下展开竖排 6 个结构，再点收起 */
+.layer-toggle{
+  position: absolute; top: 46px; left: 16px; z-index: 11;
+  height: 30px; padding: 0 9px; gap: 6px;
+  font-size: 11.5px; letter-spacing: .5px;
+  background: rgba(6,14,26,0.62);
+  backdrop-filter: blur(8px);
+}
+.layer-toggle svg{ width: 14px; height: 14px; }
+.layer-toggle .lt-caret{ font-size: 9px; color: var(--txt-faint); transition: transform .16s, color .16s; }
+.layer-toggle[aria-expanded="true"]{ color: var(--accent); border-color: rgba(79,209,255,0.45); }
+.layer-toggle[aria-expanded="true"] .lt-caret{ transform: rotate(180deg); color: var(--accent); }
+/* 跳转返回按钮占住左上角时，图层入口与面板整体下移，避免叠在一起 */
+body.has-atlas-return .layer-toggle{ top: 90px; }
+
+.layer-rail{
+  position: absolute; left: 16px; top: 84px; z-index: 14;
+  display: none; flex-direction: column; gap: 4px;
+  padding: 5px; border-radius: 12px;
+  background: rgba(6,14,26,0.55);
+  border: 1px solid rgba(96,160,210,0.18);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+}
+.layer-rail.open{ display: flex; }
+body.has-atlas-return .layer-rail{ top: 128px; }
+.layer-rail .tool{
+  width: 46px; height: 34px; padding: 0; gap: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .5px;
+  color: var(--txt-dim);
+  background: transparent; border-color: transparent; border-radius: 9px;
+}
+.layer-rail .tool:hover{ color: var(--txt); background: rgba(79,209,255,0.08); border-color: transparent; }
+.layer-rail .tool.on{
+  color: #e4f8ff;
+  background: rgba(79,209,255,0.16);
+  border-color: rgba(79,209,255,0.42);
+  box-shadow: 0 0 12px rgba(79,209,255,0.16), inset 0 0 0 1px rgba(255,255,255,0.04);
+}
+.layer-rail #btn-xray.on{
+  color: #ffe9a8;
+  background: rgba(255,214,102,0.14);
+  border-color: rgba(255,214,102,0.45);
+  box-shadow: 0 0 12px rgba(255,214,102,0.14);
+}
+@media (max-width: 900px){
+  .layer-toggle{ top: 44px; left: 12px; height: 28px; font-size: 11px; padding: 0 8px; }
+  body.has-atlas-return .layer-toggle{ top: 86px; }
+  .layer-rail{ left: 12px; top: 78px; gap: 3px; padding: 4px; }
+  body.has-atlas-return .layer-rail{ top: 120px; }
+  .layer-rail .tool{ width: 42px; height: 32px; font-size: 10px; }
+}
 
 .viewport{
   flex: 1; position: relative; overflow: hidden;
@@ -1570,36 +1622,7 @@ html[data-native="1"] .app.immersive .stage{
   .search-wrap{ order: 0; flex: 1 1 auto; max-width: none; }
 }
 
-/* 移动端图层入口：工具栏横滑会把图层组挤出屏幕，这里给一个悬浮按钮 + 底部面板 */
-.layer-fab{
-  display: none;
-  position: absolute;
-  top: 52px;
-  right: 12px;
-  z-index: 9;
-  background: rgba(6,14,26,0.78);
-  backdrop-filter: blur(8px);
-}
-@media (max-width: 700px){
-  .layer-fab{ display: inline-flex; }
-  #layer-group{
-    position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: calc(var(--tab-h, 0px) + 12px);
-    z-index: 95;
-    display: none;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 10px;
-    border-radius: 14px;
-    border: 1px solid var(--stroke-strong);
-    background: rgba(7,17,30,0.96);
-    box-shadow: 0 18px 50px rgba(0,0,0,0.55);
-  }
-  #layer-group.open{ display: flex; }
-  #layer-group .tool{ flex: 1 1 calc(33.333% - 6px); justify-content: center; min-width: 0; }
-}
+/* 移动端：图层在画布右侧竖排常驻，不再用悬浮按钮 + 底部面板 */
 
 /* =========================================================
    经典 · 内经与伤寒
