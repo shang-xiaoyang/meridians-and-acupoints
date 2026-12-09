@@ -195,7 +195,7 @@
     if (locate) {
       locate.addEventListener('click', () => {
         if (window.SHELL && window.SHELL.setReturn) {
-          window.SHELL.setReturn({ kind: 'pulse', tab: 'positions' });
+          window.SHELL.setReturn({ kind: 'pulse', tab: 'positions', label: '脉诊 · 寸关尺分候' });
         }
         closeModal();
         if (window.__acu && typeof window.__acu.showPulse === 'function') {
@@ -916,7 +916,7 @@
       const locate = $('pw-locate');
       if (locate) locate.addEventListener('click', () => {
         if (window.SHELL && window.SHELL.setReturn) {
-          window.SHELL.setReturn({ kind: 'pulse', tab: 'pulses' });
+          window.SHELL.setReturn({ kind: 'pulse', tab: 'pulses', label: '脉诊 · 脉象速查' });
         }
         closeModal();
         if (window.__acu && typeof window.__acu.showPulse === 'function') {

@@ -288,6 +288,13 @@
   }
 
   function openKnowledge(kind, tab) {
+    // 主动打开知识页 = 用户已离开原内容，3D 上的「‹ 返回…」不再有效
+    clearAtlasReturn();
+    // 3D 上还在放演示：先收起轨迹与徽标，别让动画留在弹层后面
+    if (window.__acu && window.__acu.demoActive && window.__acu.demoActive()
+        && window.__acu.stopDemo) {
+      window.__acu.stopDemo();
+    }
     closeKnowledgePanels();
     let ok = false;
     if (kind === 'pulse' && window.PULSE_UI) {
@@ -316,15 +323,33 @@
     const btn = $('atlas-return');
     const text = $('atlas-return-text');
     if (!btn || !text) return;
-    if (!atlasReturn) { btn.hidden = true; return; }
+    // 注意：button 是 replaced element，display:inline-flex 会盖掉 [hidden]{display:none}，
+    // 只设 hidden 属性按钮仍会显示。必须同步切 inline style。
+    if (!atlasReturn) { btn.hidden = true; btn.style.display = 'none'; return; }
     let label = '返回';
     if (atlasReturn.kind === 'course') label = '返回课程 · ' + (atlasReturn.title || '');
     else if (atlasReturn.kind === 'home') label = '返回今日';
-    else if (KN_NAMES[atlasReturn.kind]) label = '返回' + KN_NAMES[atlasReturn.kind];
+    else if (KN_NAMES[atlasReturn.kind]) label = '返回' + (atlasReturn.label || KN_NAMES[atlasReturn.kind]);
     text.textContent = label;
+    btn.title = '回到刚才的学习内容：' + label.replace(/^返回/, '');
+    btn.style.display = 'inline-flex';
     btn.hidden = false;
   }
   const clearAtlasReturn = () => setAtlasReturn(null);
+
+  /* 用户在 3D 里自己操作（选穴 / 选经 / 复位）后，原来的「‹ 返回…」已过时。
+     演示进行中保留：用户要能停演示回到五行。 */
+  function clearReturnUnlessDemo() {
+    if (atlasReturn && atlasReturn.kind !== 'course' && atlasReturn.kind !== 'home'
+        && window.__acu && window.__acu.demoActive && window.__acu.demoActive()) return;
+    if (atlasReturn && atlasReturn.kind === 'course') return;
+    clearAtlasReturn();
+  }
+
+  /* 知识页 / 演示里「返回…」按钮直接回到原标签页（不经 3D 返回入口） */
+  function backTo(kind, tab) {
+    openKnowledge(kind, tab);
+  }
 
   function doAtlasReturn() {
     const ctx = atlasReturn;
@@ -833,6 +858,11 @@ SOFTWARE.</pre>
       window.__acu.immersive(false);
       return;
     }
+    // 3D 上正在放「腹式呼吸 / 小周天」演示：返回键先停演示并回到五行 · 运行演示
+    if (window.__acu && window.__acu.demoActive && window.__acu.demoActive()) {
+      const b = $('demo-back');
+      if (b) { b.click(); return; }
+    }
     // 从课程 / 知识页跳过来的：返回键先回到原处，而不是直接退出
     if ($('shell-view').hidden && atlasReturn) {
       doAtlasReturn();
@@ -1196,7 +1226,9 @@ SOFTWARE.</pre>
     settings: S,
     openKnowledge,
     setReturn: setAtlasReturn,
-    clearReturn: clearAtlasReturn
+    clearReturn: clearReturnUnlessDemo,
+    backTo,
+    handleBack
   };
   window.__dbg = dbg;
 })();

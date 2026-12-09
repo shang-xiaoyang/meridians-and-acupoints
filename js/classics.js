@@ -504,7 +504,7 @@
     host.querySelectorAll('[data-meridian]').forEach(b => {
       b.addEventListener('click', () => {
         if (window.SHELL && window.SHELL.setReturn) {
-          window.SHELL.setReturn({ kind: 'classics', tab: currentTab });
+          window.SHELL.setReturn({ kind: 'classics', tab: currentTab, label: '经典 · ' + (TAB_NAMES[currentTab] || '') });
         }
         closeModal();
         const id = b.dataset.meridian;

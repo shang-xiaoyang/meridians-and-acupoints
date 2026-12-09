@@ -819,7 +819,7 @@ html[data-native="1"] .topbar::before{ height: var(--app-top, 0px); }
 }
 /* 从课程 / 知识页跳到 3D 后的返回入口 */
 .atlas-return{
-  position: absolute; top: 48px; left: 16px; z-index: 12;
+  position: absolute; top: 48px; left: 16px; z-index: 22;
   display: inline-flex; align-items: center; gap: 6px;
   max-width: calc(100% - 32px);
   padding: 7px 13px 7px 9px;
@@ -832,6 +832,8 @@ html[data-native="1"] .topbar::before{ height: var(--app-top, 0px); }
   transition: all .16s;
 }
 .atlas-return:hover{ background: rgba(14,34,58,0.95); border-color: var(--accent); }
+/* 注意：button 是 replaced element，上面的 display:inline-flex 会盖掉全局 [hidden]{display:none}，
+   所以显隐必须由 JS 同步 inline display（见 app-shell.js setAtlasReturn），这里只负责样式 */
 .atlas-return .ar-chev{
   flex: 0 0 auto; width: 19px; height: 19px; border-radius: 50%;
   display: grid; place-items: center;
@@ -985,6 +987,15 @@ html[data-native="1"] .topbar::before{ height: var(--app-top, 0px); }
   padding: 4px 10px; border-radius: 999px; cursor: pointer;
 }
 .demo-badge button:hover{ color: var(--txt); border-color: var(--stroke-strong); }
+/* 演示中的「返回五行」：比「停止」更醒目，点了先停演示再打开原标签页 */
+#demo-back{
+  color: #cdefff; border-color: rgba(79,209,255,0.42); background: rgba(79,209,255,0.12);
+}
+#demo-back:hover{ color: #fff; border-color: var(--accent); background: rgba(79,209,255,0.2); }
+@media (max-width: 700px){
+  .demo-badge{ font-size: 11.5px; gap: 7px; padding: 6px 7px 6px 11px; bottom: 46px; }
+  .demo-badge button{ padding: 4px 8px; }
+}
 
 /* 演示卡片 */
 .demo-card{
@@ -1525,7 +1536,7 @@ html[data-native="1"] .app.immersive .stage{
   position: absolute;
   top: 52px;
   right: 12px;
-  z-index: 16;
+  z-index: 9;
   background: rgba(6,14,26,0.78);
   backdrop-filter: blur(8px);
 }

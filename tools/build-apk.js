@@ -20,7 +20,9 @@ const env = Object.assign({}, process.env, {
 });
 
 function run(cmd, args, cwd) {
-  console.log('> ' + [cmd].concat(args).join(' '));
+  // 日志里屏蔽签名口令（apksigner 的 pass:xxx 参数），避免终端/CI 日志泄漏
+  const shown = [cmd].concat(args.map(a => (/^(pass:|--ks-pass|--key-pass)/.test(String(a)) ? String(a).replace(/pass:.*/, 'pass:***') : a)));
+  console.log('> ' + shown.join(' '));
   // Windows 上 .bat/.cmd 不能被 spawnSync 直接执行（EINVAL），需经 shell 启动
   const r = spawnSync(cmd, args, {
     cwd, env, stdio: 'inherit',

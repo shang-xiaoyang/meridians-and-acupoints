@@ -569,6 +569,9 @@
       focusPoint: jumpToPoint,
       showPulse,
       immersive: on => setImmersive(on),
+      // 演示进行中（返回键 / 徽标「返回五行」用）
+      demoActive: () => !!DEMO.mode,
+      stopDemo,
       // 复位视角与详情（供首页外壳切回 3D 时调用）
       resetView: () => { const b = document.getElementById('btn-reset'); if (b) b.click(); },
       showMeridian: id => {
@@ -614,6 +617,12 @@
     });
   }
 
+  function clearAtlasReturnFor(action) {
+    if (window.SHELL && window.SHELL.clearReturn) window.SHELL.clearReturn(action);
+  }
+  /* 知识页刚跳进来要保留返回入口的那条经脉（只对紧接着的一次 selectMeridian 生效） */
+  let keepReturnFor = null;
+
   /* =========================================================
      选中
      ========================================================= */
@@ -641,6 +650,9 @@
     if (window.__dbg) window.__dbg('m-item click ' + id);
     if (activeMeridian === id) { clearMeridian(); return; }
     clearPulse();
+    // 用户自己在下拉 / 列表里选经脉：之前的「‹ 返回…」已过时（从知识页跳进来的除外）
+    if (id !== keepReturnFor) clearAtlasReturnFor('meridian');
+    keepReturnFor = null;
     activeMeridian = id;
     selectedCode = null;
     setMarkerStyle();
@@ -728,6 +740,8 @@
     if (!m) return;
     applyView(m.view === 'b' ? 'back' : 'front');
     activeMeridian = null;
+    // 这是「从知识页 / 课程跳进来」的一次性定位，不能把刚设好的返回入口清掉
+    keepReturnFor = id;
     selectMeridian(id);
 
     const pts = acuPoints
@@ -1479,9 +1493,10 @@
     box.querySelectorAll('tr[data-meridian]').forEach(tr => {
       tr.addEventListener('click', () => {
         if (window.SHELL && window.SHELL.setReturn) {
-          window.SHELL.setReturn({ kind: 'wuxing', tab: wxTabCurrent });
+          window.SHELL.setReturn(wxReturnCtx(wxTabCurrent));
         }
         closeWuxing();
+        keepReturnFor = tr.dataset.meridian;
         selectMeridian(tr.dataset.meridian);
       });
     });
@@ -1559,7 +1574,7 @@
       b.addEventListener('click', e => {
         e.stopPropagation();
         if (window.SHELL && window.SHELL.setReturn) {
-          window.SHELL.setReturn({ kind: 'wuxing', tab: wxTabCurrent });
+          window.SHELL.setReturn(wxReturnCtx(wxTabCurrent));
         }
         closeWuxing();
         jumpToPoint(b.dataset.code);
@@ -1580,8 +1595,10 @@
   function renderWuxing() {
     const box = document.getElementById('wx-wuxing');
     if (!box) return;
-    const rows = WX.WUXING_TABLE.map(r => `
-      <tr>
+    const rows = WX.WUXING_TABLE.map(r => {
+      const mid = (MERIDIANS.find(m => r.meridian.includes(m.name)) || {}).id || '';
+      return `
+      <tr${mid ? ` data-meridian="${mid}"` : ''}>
         <td>${elChip(r.el)}</td>
         <td>${r.zang}</td>
         <td>${r.fu}</td>
@@ -1593,7 +1610,8 @@
         <td>${r.emotion}</td>
         <td>${r.body}</td>
         <td>${r.orifice}</td>
-      </tr>`).join('');
+      </tr>`;
+    }).join('');
 
     box.innerHTML = `
       <table class="wx-table">
@@ -1609,6 +1627,18 @@
         <b>五输穴五行</b>：阴经井木、荥火、输土、经金、合水；阳经井金、荥水、输木、经火、合土。
         穴位详情里的「五输穴」标签已标出各自的五行。${WX_TIP}
       </div>`;
+    // 五行总览：点「对应经脉」跳到 3D 该经，同样带返回入口
+    box.querySelectorAll('tr[data-meridian]').forEach(tr => {
+      tr.style.cursor = 'pointer';
+      tr.addEventListener('click', () => {
+        if (window.SHELL && window.SHELL.setReturn) {
+          window.SHELL.setReturn(wxReturnCtx(wxTabCurrent));
+        }
+        closeWuxing();
+        keepReturnFor = tr.dataset.meridian;
+        selectMeridian(tr.dataset.meridian);
+      });
+    });
   }
 
   function renderYunqi() {
@@ -1722,6 +1752,8 @@
     shichen: '子午流注', kaixue: '今日开穴', wuxing: '五行总览',
     yunqi: '五运六气', demo: '运行演示'
   };
+  /* 跳 3D 时记下的来源（「‹ 返回…」按钮文案用），定义在文件顶部，前面的跳转逻辑也要用 */
+  const wxReturnCtx = tab => ({ kind: 'wuxing', tab, label: '五行 · ' + (WX_TAB_NAMES[tab] || '') });
   let wxTabCurrent = 'shichen';
 
   function switchWxTab(tab) {
@@ -1752,6 +1784,8 @@
     const modal = document.getElementById('wx-modal');
     if (!modal) return;
     if (!WX.yunqi) return;
+    // 打开五行面板 = 离开 3D 演示：收起轨迹与徽标，避免弹层后面还在放动画
+    stopDemo();
     modal.hidden = false;
     switchWxTab(tab || 'shichen');
     const body = modal.querySelector('.wx-body');
@@ -1940,6 +1974,10 @@
   function startDemo(mode) {
     buildDemo();
     closeWuxing();
+    // 演示会关掉五行弹层：记下来源，3D 左上角出现「‹ 返回五行 · 运行演示」，演示徽标里也有「↩ 返回五行」
+    if (window.SHELL && window.SHELL.setReturn) {
+      window.SHELL.setReturn(wxReturnCtx('demo'));
+    }
     DEMO.mode = mode;
     DEMO.t = 0;
     DEMO.group.visible = true;
@@ -1965,6 +2003,8 @@
     DEMO.group.visible = false;
     if (demoBadge) demoBadge.hidden = true;
     demoLabel = '';
+    // 注意：这里不要清「‹ 返回五行」——startDemo 在 closeWuxing() 之后才设它，
+    // 子午流注 / 开穴 / 五行总览的行点击也是先设返回再关面板，清了就再也回不去。
   }
 
   function updateDemo(dt) {
@@ -2430,6 +2470,12 @@
     });
     const demoStop = document.getElementById('demo-stop');
     if (demoStop) demoStop.addEventListener('click', stopDemo);
+    const demoBack = document.getElementById('demo-back');
+    if (demoBack) demoBack.addEventListener('click', () => {
+      stopDemo();
+      if (window.SHELL && window.SHELL.backTo) window.SHELL.backTo('wuxing', 'demo');
+      else openWuxing('demo');
+    });
 
     document.getElementById('d-close').addEventListener('click', () => {
       selectedCode = null;
