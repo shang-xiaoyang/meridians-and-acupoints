@@ -14,7 +14,7 @@
   const C = window.COURSE;
   const DY = window.DAOYIN;
   /* 版本号：与 app/android/app/build.gradle 的 versionName 同步，发版时两处一起改 */
-  const APP_VERSION = '1.4';
+  const APP_VERSION = '1.5';
 
   const KEY = 'xwb.app.v1';
   const CONSENT_KEY = 'xwb_privacy_consent_v1';
@@ -160,6 +160,16 @@
       if (!LocalNotifications.changeExactNotificationSetting) return false;
       await LocalNotifications.changeExactNotificationSetting();
       return true;
+    },
+
+    /* 打开系统设置页。Android 的通知/精确闹钟权限只能由系统页面关闭，
+       应用内开关只负责停止排程，不能替用户撤销系统授权。 */
+    async openSystemSettings(page) {
+      if (!isNative()) return false;
+      const p = window.Capacitor.Plugins.AppSettings;
+      if (!p || !p.open) return false;
+      try { await p.open({ page: page || 'notifications' }); return true; }
+      catch (e) { console.warn('[settings]', e); return false; }
     },
 
     /* 当前系统里登记的通知条数（诊断用） */
@@ -911,8 +921,8 @@
   function renderSettings() {
     const native = isNative();
     const perm = native ? '检测中…' : ('Notification' in window ? permText(Notification.permission) : '当前浏览器不支持');
-    const row = (title, desc, control) => `
-      <div class="set-row"><div><b>${title}</b>${desc ? `<p>${desc}</p>` : ''}</div>${control ? `<div>${control}</div>` : ''}</div>`;
+    const row = (title, desc, control, act) => `
+      <div class="set-row"${act ? ` data-act="${act}"` : ''}><div><b>${title}</b>${desc ? `<p>${desc}</p>` : ''}</div>${control ? `<div>${control}</div>` : ''}</div>`;
     const sw = (on, act) => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" aria-pressed="${on}"><i></i></button>`;
     const hourChips = A.REMIND_HOURS.map(h =>
       `<button class="hour-chip ${S.hours[h] ? 'on' : ''}" data-hour="${h}">${pad(h)}:00</button>`).join('');
@@ -925,11 +935,11 @@
       </div>
       <div class="set-group">
         <h3>提醒</h3>
-        ${row('通知总开关', native ? '关闭后不再发送任何提醒' : '网页版仅在页面打开时提醒，安装 App 才能关屏提醒', sw(S.notify.enabled, 'toggle-notify'))}
-        ${row('时辰提醒', '卯时到亥时，气血流注、当令经脉与久坐导引', sw(S.notify.shichen, 'toggle-shichen'))}
-        ${row('节气提醒', '每个节气当天 08:00 发送养生提示', sw(S.notify.term, 'toggle-term'))}
-        ${row('学习提醒', `每天 ${pad(S.notify.studyHour)}:30 提醒今日一课`, sw(S.notify.study, 'toggle-study'))}
-        ${row('静音', '只显示通知，不响铃、不振动', sw(S.notify.silent, 'toggle-silent'))}
+        ${row('通知总开关', native ? '关闭后不再发送任何提醒（系统通知权限需在系统设置里单独关闭）' : '网页版仅在页面打开时提醒，安装 App 才能关屏提醒', sw(S.notify.enabled, 'toggle-notify'), 'toggle-notify')}
+        ${row('时辰提醒', '卯时到亥时，气血流注、当令经脉与久坐导引', sw(S.notify.shichen, 'toggle-shichen'), 'toggle-shichen')}
+        ${row('节气提醒', '每个节气当天 08:00 发送养生提示', sw(S.notify.term, 'toggle-term'), 'toggle-term')}
+        ${row('学习提醒', `每天 ${pad(S.notify.studyHour)}:30 提醒今日一课`, sw(S.notify.study, 'toggle-study'), 'toggle-study')}
+        ${row('静音', '只显示通知，不响铃、不振动', sw(S.notify.silent, 'toggle-silent'), 'toggle-silent')}
       </div>
       <div class="set-group">
         <h3>提醒时段（05:00–21:00，夜间静默）</h3>
@@ -937,8 +947,8 @@
       </div>
       <div class="set-group">
         <h3>通知状态</h3>
-        ${row('系统权限', `<span id="perm-state">${perm}</span>`, `<button class="btn" data-act="perm">申请权限</button>`)}
-        ${row('精确提醒', 'Android 12+ 需单独允许「闹钟和提醒」，否则锁屏会延迟', `<span id="exact-state">检测中…</span><button class="btn" id="exact-btn" data-act="exact">去开启</button>`)}
+        ${row('系统权限', `<span id="perm-state">${perm}</span>；通知权限只能到系统设置里关闭`, `<button class="btn" id="perm-btn" data-act="perm">申请权限</button>`)}
+        ${row('精确提醒', 'Android 12+ 需单独允许「闹钟和提醒」，否则锁屏会延迟；授权后也只能在系统页面关闭', `<span id="exact-state">检测中…</span><button class="btn" id="exact-btn" data-act="exact">去开启</button>`)}
         ${row('已排程', '系统里当前登记的提醒条数；改设置或升级后可重建', `<span id="pending-state">检测中…</span><button class="btn" data-act="resched">重建</button>`)}
         ${row('立即测试', '发一条测试通知，确认能收到', `<button class="btn" data-act="test">发送</button>`)}
         <p class="pane-note">小米 / MIUI 等系统会限制后台自启动：请到「设置 → 应用管理 → 循经识穴 → 省电策略」改为无限制，并允许通知。</p>
@@ -996,6 +1006,8 @@ SOFTWARE.</pre>
       LocalNotifications.checkPermissions().then(st => {
         const el = $('perm-state');
         if (el) el.textContent = st.display === 'granted' ? '已授权' : st.display === 'prompt' ? '未授权（可在系统弹窗中允许）' : '已拒绝，请到系统设置开启';
+        const btn = $('perm-btn');
+        if (btn) btn.textContent = st.display === 'granted' ? '系统设置' : '申请权限';
       }).catch(() => {
         const el = $('perm-state');
         if (el) el.textContent = '无法读取（请到系统设置检查）';
@@ -1007,10 +1019,7 @@ SOFTWARE.</pre>
         el.textContent = ok ? '已授权' : '未授权（锁屏可能延迟）';
         el.classList.toggle('set-warn', !ok);
         const btn = $('exact-btn');
-        if (btn) {
-          btn.disabled = ok;
-          btn.textContent = ok ? '已开启' : '去开启';
-        }
+        if (btn) btn.textContent = ok ? '系统设置' : '去开启';
       }).catch(() => {
         const el = $('exact-state');
         if (el) el.textContent = '无法读取（Android 11 及以下无需设置）';
@@ -1354,10 +1363,22 @@ SOFTWARE.</pre>
           pageToast('提醒已更新', r.count
             ? `已排程 ${r.count} 条` + (exact === 'granted' ? '' : '（精确提醒未开启，锁屏可能延迟）')
             : '已全部关闭');
+          // 排程是异步的：等取消/重建完成后再刷一次「已排程」条数
+          renderSettings();
         }
         return;
       }
       case 'perm': {
+        if (isNative()) {
+          const { LocalNotifications } = window.Capacitor.Plugins;
+          const st = await LocalNotifications.checkPermissions();
+          if (st.display === 'granted') {
+            const opened = await Notify.openSystemSettings('notifications');
+            pageToast(opened ? '已打开系统设置' : '请手动打开系统设置',
+              opened ? '在「通知」里关闭「允许通知」即可；应用内总开关只停止排程' : '设置 → 应用 → 循经识穴 → 通知');
+            return;
+          }
+        }
         const ok = await Notify.ensurePermission();
         if (ok && isNative()) {
           const r = await Notify.reschedule();
@@ -1372,7 +1393,8 @@ SOFTWARE.</pre>
       case 'exact': {
         if (!isNative()) return pageToast('网页版', '浏览器不需要精确提醒设置');
         try {
-          await Notify.openExactSetting();
+          const opened = await Notify.openExactSetting();
+          pageToast(opened ? '已打开系统设置' : '无法打开设置', opened ? '「闹钟和提醒」里关闭后再回到应用即可' : '请到系统设置 → 应用 → 特殊权限 → 闹钟和提醒');
           // 系统页面返回后 Activity 可能重建；没重建的话稍后刷新状态
           setTimeout(() => renderSettings(), 800);
         } catch (e) {

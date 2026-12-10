@@ -100,7 +100,7 @@ node tools/build-apk.js release   # 签名 release 版 → dist/meridians-acupoi
 
 签名密钥与口令**不进仓库**（`.gitignore` 已排除 `*.jks`、`*.keystore`、`keystore.properties`）：把 keystore 放到 `app/android/xueweibiao-release.jks`，在 `app/android/keystore.properties` 里写 `storeFile / keyAlias / storePassword / keyPassword`，或直接设置环境变量 `XWB_KS_PASS`。签名文件请离线备份，换密钥后旧安装无法覆盖升级。
 
-版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`（当前 5 / 1.4），商店升级要求 `versionCode` 递增；产物名固定为 `meridians-acupoints.apk`，不随版本变化。
+版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`（当前 6 / 1.5），商店升级要求 `versionCode` 递增；产物名固定为 `meridians-acupoints.apk`，不随版本变化。
 
 流程：`app/sync-web.js` 把根目录的 `index.html / css / js / data` 复制到 `app/www` → `cap sync android`（同时注册原生插件）→ Gradle `assembleDebug` / `assembleRelease` → release 版再 zipalign + apksigner。
 

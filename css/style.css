@@ -2397,6 +2397,8 @@ html[data-native="1"] .shell-head{ padding-top: calc(var(--app-top, 0px) + 9px);
   padding: 12px 0; border-top: 1px solid rgba(120,180,255,0.08);
 }
 .set-row b{ font-size: 13.5px; font-weight: 600; }
+.set-row[data-act]{ cursor: pointer; }
+.set-row[data-act]:active{ opacity: .82; }
 .set-row p{ margin-top: 4px; font-size: 11px; line-height: 1.6; color: var(--txt-faint); max-width: 46ch; }
 .set-row > div:last-child{ flex: 0 0 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 .set-row .btn{ height: 32px; padding: 0 12px; font-size: 12px; }
