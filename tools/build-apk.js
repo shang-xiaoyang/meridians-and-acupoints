@@ -11,13 +11,20 @@ const root = path.resolve(__dirname, '..');
 const appDir = path.join(root, 'app');
 const androidDir = path.join(appDir, 'android');
 const tools = path.join(root, '.tools');
+const isWin = process.platform === 'win32';
 
+// 优先用环境变量，其次自动找 .tools 下的 JDK 17
+const jdkName = fs.existsSync(tools)
+  ? fs.readdirSync(tools).find(n => /^jdk-17/i.test(n) && fs.existsSync(path.join(tools, n, 'bin', isWin ? 'java.exe' : 'java')))
+  : null;
+const jdkHome = process.env.JAVA_HOME || (jdkName ? path.join(tools, jdkName) : '');
+const sdkHome = process.env.ANDROID_HOME || path.join(tools, 'android-sdk');
 const env = Object.assign({}, process.env, {
-  JAVA_HOME: path.join(tools, 'jdk-17.0.21.1+2'),
-  ANDROID_HOME: path.join(tools, 'android-sdk'),
-  ANDROID_SDK_ROOT: path.join(tools, 'android-sdk'),
-  PATH: path.join(tools, 'jdk-17.0.21.1+2', 'bin') + ';' + process.env.PATH,
+  ANDROID_HOME: sdkHome,
+  ANDROID_SDK_ROOT: sdkHome,
+  PATH: (jdkHome ? path.join(jdkHome, 'bin') + path.delimiter : '') + process.env.PATH,
 });
+if (jdkHome) env.JAVA_HOME = jdkHome;
 
 function run(cmd, args, cwd) {
   // 日志里屏蔽签名口令（apksigner 的 pass:xxx 参数），避免终端/CI 日志泄漏
@@ -36,8 +43,11 @@ function run(cmd, args, cwd) {
 }
 
 const capCli = path.join(appDir, 'node_modules', '@capacitor', 'cli', 'bin', 'capacitor');
-const gradle = path.join(tools, 'gradle-8.2.1', 'gradle-8.2.1', 'bin', 'gradle.bat');
-const buildTools = path.join(tools, 'android-sdk', 'build-tools', '34.0.0');
+const gradleHome = process.env.GRADLE_HOME || path.join(tools, 'gradle-8.2.1', 'gradle-8.2.1');
+const gradle = path.join(gradleHome, 'bin', isWin ? 'gradle.bat' : 'gradle');
+const buildTools = path.join(sdkHome, 'build-tools', '34.0.0');
+const zipalign = path.join(buildTools, isWin ? 'zipalign.exe' : 'zipalign');
+const apksigner = path.join(buildTools, isWin ? 'apksigner.bat' : 'apksigner');
 const distDir = path.join(root, 'dist');
 fs.mkdirSync(distDir, { recursive: true });
 
@@ -70,7 +80,7 @@ function keystoreConfig() {
 }
 
 run(process.execPath, [path.join(appDir, 'sync-web.js')], appDir);
-run(process.execPath, [capCli, 'copy', 'android'], appDir);
+run(process.execPath, [capCli, 'sync', 'android'], appDir);
 run(gradle, ['assemble' + (mode === 'release' ? 'Release' : 'Debug'), '--console=plain'], androidDir);
 
 if (mode === 'release') {
@@ -78,8 +88,8 @@ if (mode === 'release') {
   const ks = keystoreConfig();
   const unsigned = path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'release', 'app-release-unsigned.apk');
   const out = path.join(distDir, apkName);
-  run(path.join(buildTools, 'zipalign.exe'), ['-p', '-f', '4', unsigned, out], root);
-  run(path.join(buildTools, 'apksigner.bat'), [
+  run(zipalign, ['-p', '-f', '4', unsigned, out], root);
+  run(apksigner, [
     'sign',
     '--ks', path.join(androidDir, ks.storeFile),
     '--ks-pass', 'pass:' + ks.storePassword,
@@ -87,7 +97,7 @@ if (mode === 'release') {
     '--ks-key-alias', ks.keyAlias,
     '--out', out, out,
   ], root);
-  run(path.join(buildTools, 'apksigner.bat'), ['verify', out], root);
+  run(apksigner, ['verify', out], root);
   console.log('\nAPK: ' + out);
 } else {
   const apk = path.join(androidDir, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');

@@ -89,11 +89,13 @@ node tools/build-apk.js           # debug 版 → dist/meridians-acupoints-debug
 node tools/build-apk.js release   # 签名 release 版 → dist/meridians-acupoints.apk（需自备签名密钥，见下）
 ```
 
+> debug 版用本机调试证书签名；若手机已安装 release 版或另一台机器构建的 debug 版，签名不同无法覆盖，需先卸载旧版再装。
+
 签名密钥与口令**不进仓库**（`.gitignore` 已排除 `*.jks`、`*.keystore`、`keystore.properties`）：把 keystore 放到 `app/android/xueweibiao-release.jks`，在 `app/android/keystore.properties` 里写 `storeFile / keyAlias / storePassword / keyPassword`，或直接设置环境变量 `XWB_KS_PASS`。签名文件请离线备份，换密钥后旧安装无法覆盖升级。
 
 版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`（当前 3 / 1.2），商店升级要求 `versionCode` 递增；产物名固定为 `meridians-acupoints.apk`，不随版本变化。
 
-流程：`app/sync-web.js` 把根目录的 `index.html / css / js / data` 复制到 `app/www` → `cap copy android` → Gradle `assembleRelease` → zipalign + apksigner。
+流程：`app/sync-web.js` 把根目录的 `index.html / css / js / data` 复制到 `app/www` → `cap sync android`（同时注册原生插件）→ Gradle `assembleDebug` / `assembleRelease` → release 版再 zipalign + apksigner。
 
 通知使用 `@capacitor/local-notifications`（6.1.0），安卓返回键使用 `@capacitor/app`（6.0.2）。新增 / 升级插件后要在 `app/` 下跑一次 `npx cap sync android`，否则原生工程里不会注册插件。通知渠道（时辰 / 节气 / 学习，各含静音版）在网页层 `js/app-shell.js` 启动时创建，小图标是 `res/drawable/ic_stat_acupoint.xml`。
 
@@ -103,9 +105,9 @@ node tools/build-apk.js release   # 签名 release 版 → dist/meridians-acupoi
 | --- | --- |
 | JDK | Temurin 17 · `.tools/jdk-17.0.21.1+2` |
 | Android SDK | cmdline-tools + platform-tools + platforms;android-34 + build-tools;34.0.0 · `.tools/android-sdk` |
-| Gradle | 8.2.1 · `.tools/gradle-8.2.1`（`services.gradle.org` 需代理，腾讯镜像不可用） |
+| Gradle | 8.2.1 · `.tools/gradle-8.2.1` |
 
-`app/android/gradle.properties` 里写死了本机代理 `127.0.0.1:7897`、关闭证书吊销检查——换机器/换代理端口需改这里，或删掉这几行改用直连。
+`app/android/gradle.properties` 默认直连 Maven；如本机需要代理，取消其中 `systemProp.*.proxyHost/Port` 四行的注释并改成实际端口。构建脚本会自动查找 `.tools/jdk-17*`、`.tools/android-sdk` 和 `.tools/gradle-8.2.1`，Windows / Linux 均可直接运行。
 
 APK 信息：包名 `com.xueweibiao.atlas`，应用名「经络穴位」，minSdk 22（Android 5.1+），targetSdk 34。
 
