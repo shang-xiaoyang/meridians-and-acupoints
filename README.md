@@ -1,8 +1,10 @@
-# 人体经络穴位 · 真实 3D 解剖图谱
+# 经穴图志 · 经络穴位 3D 图谱
 
 > 在线地址（腾讯云 CloudBase，国内直连）：https://combative-raccoon-d4di0z66b3fa1e-1321611930.tcloudbaseapp.com/
 >
 > 维护 / 开发交接请看 **[docs/产品说明.md](docs/产品说明.md)**（产品定位、功能地图、代码架构、数据模型、构建发布与维护手册）。
+>
+> 上架备案 / 软著 / 商店后台要填的包名、签名与材料见 **[docs/上架材料-包名签名与资质.md](docs/上架材料-包名签名与资质.md)**。
 
 基于 **真实解剖人体**（Z-Anatomy，成年男性，身高 1709.5 mm）与 **WHO 2008 标准 361 经穴的专家共识毫米级坐标**（Acu361），可 360° 旋转、缩放、按部位聚焦的 3D 经络穴位图谱。
 
@@ -113,7 +115,7 @@ node tools/build-apk.js release   # 签名 release 版 → dist/meridians-acupoi
 
 `app/android/gradle.properties` 默认直连 Maven；如本机需要代理，取消其中 `systemProp.*.proxyHost/Port` 四行的注释并改成实际端口。构建脚本会自动查找 `.tools/jdk-17*`、`.tools/android-sdk` 和 `.tools/gradle-8.2.1`，Windows / Linux 均可直接运行。
 
-APK 信息：包名 `com.xueweibiao.atlas`，应用名「经络穴位」，minSdk 22（Android 5.1+），targetSdk 34。
+APK 信息：包名 `com.xueweibiao.atlas`，应用名「经穴图志」，minSdk 22（Android 5.1+），targetSdk 34。
 
 ### Linux 桌面版（deb）
 
@@ -124,7 +126,7 @@ bash tools/build-deb.sh
 # → dist/meridians-acupoints_1.2_amd64.deb（约 109 MB，安装后约 407 MB）
 
 sudo dpkg -i dist/meridians-acupoints_1.2_amd64.deb
-# 应用菜单「经络穴位」，或终端 meridians-acupoints
+# 应用菜单「经穴图志」，或终端 meridians-acupoints
 ```
 
 打包内容：
