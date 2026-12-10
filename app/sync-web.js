@@ -9,6 +9,9 @@ fs.mkdirSync(out, { recursive: true });
 for (const name of ['index.html', 'privacy.html', 'css', 'js', 'data']) {
   const src = path.join(root, name);
   if (!fs.existsSync(src)) continue;
-  fs.cpSync(src, path.join(out, name), { recursive: true });
+  const dst = path.join(out, name);
+  /* 先清空目标：源码里删掉的文件（如旧版 app.js / body.js）不能在 APK 资源里残留 */
+  fs.rmSync(dst, { recursive: true, force: true });
+  fs.cpSync(src, dst, { recursive: true });
   console.log('synced', name);
 }

@@ -524,6 +524,29 @@
   </div>
 </div>
 
+<!-- ========== 导引：八段锦 / 易筋经 / 久坐松解 ========== -->
+<div class="wx-modal" id="daoyin-modal" hidden>
+  <div class="wx-card daoyin-card" role="dialog" aria-modal="true" aria-label="导引与久坐松解">
+    <header class="wx-head">
+      <div>
+        <h2>导引 · 八段锦</h2>
+        <p>古法导引 · 十二时辰 · 久坐松解（学习参考，量力而行）</p>
+      </div>
+      <button class="d-close" id="daoyin-close" data-act="daoyin-close" title="关闭">✕</button>
+    </header>
+    <nav class="wx-tabs" id="daoyin-tabs">
+      <button class="wx-tab active" data-daoyin-tab="shichen">十二时辰</button>
+      <button class="wx-tab" data-daoyin-tab="baduanjin">八段锦八式</button>
+      <button class="wx-tab" data-daoyin-tab="desk">久坐微运动</button>
+    </nav>
+    <div class="wx-body">
+      <section class="wx-pane" id="daoyin-shichen"></section>
+      <section class="wx-pane" id="daoyin-baduanjin" hidden></section>
+      <section class="wx-pane" id="daoyin-desk" hidden></section>
+    </div>
+  </div>
+</div>
+
 <!-- ========== 首页 / 课程 / 设置（覆盖层，APP 与网页共用） ========== -->
 <div class="shell-view" id="shell-view" hidden>
   <header class="shell-head">
@@ -599,6 +622,8 @@
 <script src="js/vendor/GLTFLoader.js"></script>
 <!-- 五行 / 运气理论数据 -->
 <script src="js/wuxing.js"></script>
+<!-- 导引：八段锦 / 易筋经 / 久坐松解 -->
+<script src="js/daoyin.js"></script>
 <!-- 脉诊（切诊）页面 -->
 <script src="js/pulse.js"></script>
 <!-- 经典（内经 / 伤寒论）页面 -->

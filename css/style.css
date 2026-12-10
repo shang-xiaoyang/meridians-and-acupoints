@@ -2201,6 +2201,63 @@ html[data-native="1"] .shell-head{ padding-top: calc(var(--app-top, 0px) + 9px);
 .kx-chip:nth-child(2):hover{ background: rgba(255,143,122,0.17); }
 .kx-chip:nth-child(2) span{ background: #ff8f7a; color: #2a0b06; }
 
+/* 首页 · 久坐导引 */
+#daoyin-card{ grid-column: 1 / -1; }
+.daoyin-block{
+  border-left: 3px solid var(--accent-2);
+  background:
+    linear-gradient(90deg, rgba(108,240,192,0.08), transparent 50%),
+    linear-gradient(180deg, rgba(14,30,51,0.82), rgba(9,19,34,0.86));
+}
+.dy-head{ display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.dy-head b{ font-size: 17px; color: #e9fff8; letter-spacing: .5px; }
+.dy-head span{ font-size: 11.5px; color: var(--accent-2); }
+.dy-why{ margin-top: 6px; font-size: 12.5px; line-height: 1.7; color: var(--txt-dim); }
+.dy-steps{ margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.dy-steps li{ font-size: 12.3px; line-height: 1.65; color: #cfdcee; }
+.dy-breath{ margin-top: 8px; font-size: 11.5px; line-height: 1.6; color: var(--txt-faint); }
+.dy-breath i{ font-style: normal; display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 5px; background: rgba(79,209,255,.12); color: #bfe9ff; font-size: 10px; }
+.dy-desk{ margin-top: 12px; padding: 10px 13px; border-radius: 11px; border: 1px dashed rgba(79,209,255,.28); background: rgba(79,209,255,.05); }
+.dy-desk-head{ display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.dy-desk-head b{ font-size: 13px; }
+.dy-desk-head em{ font-style: normal; font-size: 10.5px; color: var(--txt-faint); }
+.dy-desk p{ margin-top: 5px; font-size: 11.8px; line-height: 1.65; color: var(--txt-dim); }
+.dy-tag{ display: inline-flex; padding: 1px 7px; border-radius: 999px; background: rgba(108,240,192,.14); border: 1px solid rgba(108,240,192,.3); color: #c9ffe9; font-size: 10px; }
+.dy-caution{ margin-top: 10px; font-size: 11px; line-height: 1.6; color: var(--txt-faint); }
+
+/* 导引弹层 */
+.daoyin-card{ width: min(860px, 100%); }
+.dy-note{
+  margin-bottom: 12px; padding: 10px 13px;
+  border-left: 2px solid rgba(108,240,192,.4);
+  background: rgba(108,240,192,.06); border-radius: 0 9px 9px 0;
+  font-size: 11.8px; line-height: 1.7; color: var(--txt-dim);
+}
+.dy-now-banner{
+  margin-bottom: 12px; padding: 13px 15px; border-radius: 12px;
+  border: 1px solid rgba(108,240,192,.28); background: rgba(108,240,192,.07);
+}
+.dy-now-banner b{ font-size: 16px; margin: 0 8px 0 6px; }
+.dy-now-banner em{ font-style: normal; font-size: 11px; color: var(--txt-faint); }
+.dy-now-banner p{ margin-top: 6px; font-size: 12px; line-height: 1.65; color: var(--txt-dim); }
+.dy-list{ display: grid; gap: 10px; }
+.dy-card{ padding: 13px 15px; border-radius: 12px; border: 1px solid var(--stroke); background: rgba(12,25,44,.6); }
+.dy-card.is-now{ border-color: rgba(108,240,192,.4); background: rgba(108,240,192,.05); }
+.dy-card-head{ display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+.dy-card-head b{ font-size: 13px; }
+.dy-time{ font-size: 10.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.dy-src{ margin-left: auto; font-size: 10.5px; color: var(--txt-faint); }
+.dy-move{ display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-top: 5px; }
+.dy-move strong{ font-size: 15px; color: #e9fff8; }
+.dy-move em{ font-style: normal; font-size: 10.5px; color: var(--accent-2); }
+.dy-points{ display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.dy-point{
+  padding: 5px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(79,209,255,.28); background: rgba(79,209,255,.08);
+  color: #bfe9ff; font-family: var(--font); font-size: 11px;
+}
+.dy-point:hover{ background: rgba(79,209,255,.16); }
+
 .lesson-block h4{ font-size: 14.5px; margin: 10px 0 4px; }
 .lesson-block.is-done{ border-color: rgba(108,240,192,0.34); }
 .lesson-block.is-done .pill{ color: #c9ffe9; border-color: rgba(108,240,192,0.4); background: rgba(108,240,192,0.10); }
@@ -2395,6 +2452,9 @@ html[data-native="1"] .shell-head{ padding-top: calc(var(--app-top, 0px) + 9px);
   .hero-term-name{ font-size: 25px; }
   .shell-pane{ padding: 16px 13px 25px; }
   .block-actions .muted{ margin-left: 0; flex-basis: 100%; }
+  .dy-head b{ font-size: 16px; }
+  .dy-card{ padding: 12px 13px; }
+  .dy-src{ margin-left: 0; }
 }
 @media (max-width: 420px){
   .course-top{ gap: 7px; }

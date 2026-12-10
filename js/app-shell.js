@@ -12,6 +12,9 @@
   const W = window.WUXING;
   const A = window.ALMANAC;
   const C = window.COURSE;
+  const DY = window.DAOYIN;
+  /* 版本号：与 app/android/app/build.gradle 的 versionName 同步，发版时两处一起改 */
+  const APP_VERSION = '1.2';
 
   const KEY = 'xwb.app.v1';
   const CONSENT_KEY = 'xwb_privacy_consent_v1';
@@ -60,12 +63,18 @@
   /* 渠道 id：静音与响铃必须分开建（Android 渠道创建后不可改声音） */
   const chan = base => base + (S.notify.silent ? '_silent' : '');
 
+  /* 时辰通知正文：气血流注提示 + 当前时辰的导引动作 */
+  function shichenBody(s) {
+    const dy = DY && DY.forMeridian(s.meridian);
+    return dy && dy.name ? `${s.tip}｜导引：${dy.name}` : s.tip;
+  }
+
   async function setupChannels() {
     if (!isNative()) return;
     const { LocalNotifications } = window.Capacitor.Plugins;
     if (!LocalNotifications.createChannel) return;
     const defs = [
-      ['shichen', '时辰提醒', '气血流注与当令经脉养生要点'],
+      ['shichen', '时辰提醒', '气血流注、当令经脉与久坐导引'],
       ['term', '节气提醒', '二十四节气养生提示'],
       ['study', '学习提醒', '每日一课与复习']
     ];
@@ -150,7 +159,7 @@
           list.push({
             id: 100 + h,
             title: `${s.zhi}时 · ${s.name}`,
-            body: s.tip,
+            body: shichenBody(s),
             channelId: chan('shichen'),
             smallIcon: 'ic_stat_acupoint',
             schedule: { on: { hour: h, minute: 0 }, repeats: true, allowWhileIdle: true }
@@ -233,7 +242,7 @@
     const dk = dayKey(d);
     if (m === 0 && S.hours[h] && S.notify.shichen) {
       const s = A.shichenAt(h, W);
-      fireOnce('sc:' + dk + ':' + h, `${s.zhi}时 · ${s.name}`, s.tip, 'shichen');
+      fireOnce('sc:' + dk + ':' + h, `${s.zhi}时 · ${s.name}`, shichenBody(s), 'shichen');
     }
     if (m === 0 && h === 8 && S.notify.term) {
       const t = A.currentTerm(d);
@@ -275,6 +284,7 @@
       else m.hidden = true;
     });
     markKnowledge(null);
+    closeDaoyin();
   }
 
   function closeKnMenus() {
@@ -441,6 +451,8 @@
     const focusP = sc.focus ? point(sc.focus) : null;
     const SL = window.SHILIAO;
     const seasonFoods = SL ? SL.forSeason(sum.season).slice(0, 3) : [];
+    const dy = DY ? DY.forMeridian(sc.meridian) : null;
+    const desk = DY ? DY.deskFor(now) : null;
 
     const hosts = {
       'shichen-card': `
@@ -467,6 +479,35 @@
             <span class="muted">下一提醒 ${pad(nextHour)}:00 · ${nextSc.zhi}时</span>
           </div>
         </div>`,
+      'daoyin-card': dy ? `
+        <div class="home-block daoyin-block" style="--mc:${mer.color || '#4fd1ff'}">
+          <div class="block-head">
+            <h3>久坐 · 导引</h3>
+            <span class="pill">${sc.zhi}时 · ${dy.source}${dy.no ? ' · ' + dy.no : ''}</span>
+          </div>
+          <div class="dy-head">
+            <b>${dy.name}</b>
+            <span>${dy.duration}</span>
+          </div>
+          <p class="dy-why">${dy.why}</p>
+          <ol class="dy-steps">${dy.steps.map(x => `<li>${x}</li>`).join('')}</ol>
+          <p class="dy-breath"><i>呼吸</i>${dy.breath}</p>
+          <div class="dy-desk">
+            <div class="dy-desk-head">
+              <span class="dy-tag">坐久了</span>
+              <b>${desk.name}</b>
+              <em>${desk.duration}</em>
+            </div>
+            <p>${desk.steps[0]} ${desk.steps[1]}</p>
+          </div>
+          <p class="dy-caution">注意：${dy.caution}</p>
+          <div class="block-actions">
+            <button class="btn btn-primary" data-act="daoyin" data-tab="shichen">十二时辰导引</button>
+            <button class="btn" data-act="daoyin" data-tab="baduanjin">八段锦八式</button>
+            ${dy.points && dy.points[0] ? `<button class="btn" data-act="point" data-code="${dy.points[0]}">按揉${pointName(dy.points[0])}</button>` : ''}
+            <span class="muted">${dy.night ? '夜间以卧养为主，不必起身活动' : '每坐 45–60 分钟起身一次'}</span>
+          </div>
+        </div>` : '',
       'term-card': `
         <div class="home-block term-block" style="--mc:${seasonColor(sum.season)}">
           <div class="block-head">
@@ -512,6 +553,113 @@
         </div>`
     };
     $('pane-home').innerHTML = Object.keys(hosts).map(k => `<div id="${k}">${hosts[k]}</div>`).join('');
+  }
+
+  /* ---------------- 导引弹层 ---------------- */
+  let daoyinTab = 'shichen';
+  const DY_PANES = { shichen: 'daoyin-shichen', baduanjin: 'daoyin-baduanjin', desk: 'daoyin-desk' };
+
+  function dyPointBtns(points) {
+    return (points || []).map(code =>
+      `<button class="dy-point" data-act="point" data-code="${code}">按揉 ${pointName(code)}</button>`).join('');
+  }
+
+  function dyMoveCard(m, opts) {
+    const o = opts || {};
+    return `<article class="dy-card ${o.now ? 'is-now' : ''}">
+      <header class="dy-card-head">
+        ${o.time ? `<span class="dy-time">${o.time}</span>` : ''}
+        <b>${o.title || m.source}</b>
+        <span class="dy-src">${o.sub != null ? o.sub : (m.no || '')}</span>
+      </header>
+      <div class="dy-move"><strong>${m.name}</strong><em>${m.duration}</em></div>
+      <p class="dy-why">${m.why}</p>
+      <ol class="dy-steps">${(m.steps || []).map(x => `<li>${x}</li>`).join('')}</ol>
+      <p class="dy-breath"><i>呼吸</i>${m.breath}</p>
+      <p class="dy-caution">注意：${m.caution}</p>
+      ${m.points && m.points.length ? `<div class="dy-points">${dyPointBtns(m.points)}</div>` : ''}
+    </article>`;
+  }
+
+  function renderDaoyin() {
+    if (!DY) return;
+    Object.keys(DY_PANES).forEach(k => {
+      const el = $(DY_PANES[k]);
+      if (el) el.hidden = k !== daoyinTab;
+    });
+    document.querySelectorAll('#daoyin-tabs .wx-tab').forEach(b =>
+      b.classList.toggle('active', b.dataset.daoyinTab === daoyinTab));
+    if (daoyinTab === 'shichen') renderDaoyinShichen();
+    else if (daoyinTab === 'baduanjin') renderDaoyinBaduanjin();
+    else renderDaoyinDesk();
+    const body = document.querySelector('#daoyin-modal .wx-body');
+    if (body) body.scrollTop = 0;
+  }
+
+  function renderDaoyinShichen() {
+    const cur = W.shichen(new Date());
+    const nowMove = DY.forMeridian(cur.meridian);
+    const rows = W.SHICHEN.map(s => {
+      const m = DY.forMeridian(s.meridian);
+      return dyMoveCard(m, {
+        time: `${pad(s.from)}:00–${pad(s.to)}:00`,
+        title: `${s.zhi}时 · ${s.name}`,
+        sub: `${m.source}${m.no ? ' · ' + m.no : ''}`,
+        now: s.meridian === cur.meridian
+      });
+    }).join('');
+    $('daoyin-shichen').innerHTML = `
+      <div class="dy-note">十二时辰各配一式，原则是「白天动、夜间养」：子丑时以睡眠为主，醒着只做卧姿调息；寅时熟睡为要，早醒者动作宜轻。传统导引参考，疼痛或不适即停。</div>
+      <div class="dy-now-banner">
+        <span class="dy-tag">当前 · ${cur.zhi}时</span>
+        <b>${nowMove.name}</b>
+        <em>${nowMove.duration}</em>
+        <p>${nowMove.why}</p>
+      </div>
+      <div class="dy-list">${rows}</div>`;
+  }
+
+  function renderDaoyinBaduanjin() {
+    $('daoyin-baduanjin').innerHTML = `
+      <div class="dy-note">八段锦八式，取国家体育总局《健身气功·八段锦》通行套路。整套约 8–10 分钟；时间不够时，按今日页当前时辰只做一式。动作以「松、慢、匀」为度，不追求幅度。</div>
+      <div class="dy-list">${DY.baduanjin().map(m => dyMoveCard(m, {
+        title: m.source + (m.no ? ' · ' + m.no : ''),
+        sub: ''
+      })).join('')}</div>`;
+  }
+
+  function renderDaoyinDesk() {
+    $('daoyin-desk').innerHTML = `
+      <div class="dy-note">久坐不是「坐够 8 小时再补一场运动」。每坐 45–60 分钟起身 1 分钟，比周末一次猛练更实际。下面四式都能在工位完成，动作幅度以不引起疼痛为度。</div>
+      <div class="dy-list">${DY.DESK.map(m => dyMoveCard(m, {
+        title: '久坐微运动',
+        sub: m.duration
+      })).join('')}</div>`;
+  }
+
+  function openDaoyin(tab) {
+    const modal = $('daoyin-modal');
+    if (!modal || !DY) return;
+    daoyinTab = DY_PANES[tab] ? tab : 'shichen';
+    modal.hidden = false;
+    renderDaoyin();
+  }
+
+  function closeDaoyin() {
+    const modal = $('daoyin-modal');
+    if (modal) modal.hidden = true;
+  }
+
+  function bindDaoyin() {
+    const tabs = $('daoyin-tabs');
+    if (tabs) tabs.addEventListener('click', e => {
+      const b = e.target.closest('[data-daoyin-tab]');
+      if (!b) return;
+      daoyinTab = DY_PANES[b.dataset.daoyinTab] ? b.dataset.daoyinTab : 'shichen';
+      renderDaoyin();
+    });
+    const modal = $('daoyin-modal');
+    if (modal) modal.addEventListener('click', e => { if (e.target === modal) closeDaoyin(); });
   }
 
   /* ---------------- 课程 ---------------- */
@@ -688,7 +836,7 @@
       <div class="set-group">
         <h3>提醒</h3>
         ${row('通知总开关', native ? '关闭后不再发送任何提醒' : '网页版仅在页面打开时提醒，安装 App 才能关屏提醒', sw(S.notify.enabled, 'toggle-notify'))}
-        ${row('时辰提醒', '卯时到亥时，气血流注对应经脉与养生要点', sw(S.notify.shichen, 'toggle-shichen'))}
+        ${row('时辰提醒', '卯时到亥时，气血流注、当令经脉与久坐导引', sw(S.notify.shichen, 'toggle-shichen'))}
         ${row('节气提醒', '每个节气当天 08:00 发送养生提示', sw(S.notify.term, 'toggle-term'))}
         ${row('学习提醒', `每天 ${pad(S.notify.studyHour)}:30 提醒今日一课`, sw(S.notify.study, 'toggle-study'))}
         ${row('静音', '只显示通知，不响铃、不振动', sw(S.notify.silent, 'toggle-silent'))}
@@ -710,7 +858,7 @@
       </div>
       <div class="set-group">
         <h3>关于与来源</h3>
-        ${row('版本', '1.0 · 人体经络穴位 3D 图谱')}
+        ${row('版本', `${APP_VERSION} · 人体经络穴位 3D 图谱`)}
         ${row('数据与模型', '坐标 Acu361（CC BY-SA 4.0）；人体与解剖分层 Z-Anatomy / BodyParts3D（CC BY-SA）；Three.js（MIT）')}
         ${row('标准参照', 'GB/T 12346-2021 经穴名称与定位；WHO 标准针灸穴位定位（2008）')}
         ${row('食疗内容', '食养原则据《中国居民膳食指南（2022）》；食药物质范围据国家卫健委目录及 2023 年第 9 号公告；食谱为家常做法')}
@@ -852,6 +1000,12 @@ SOFTWARE.</pre>
     if (privacyModal && !privacyModal.hidden) {
       privacyModal.hidden = true;
       document.body.classList.remove('consent-lock');
+      return;
+    }
+    // 导引弹层：返回键先关
+    const daoyinModal = $('daoyin-modal');
+    if (daoyinModal && !daoyinModal.hidden) {
+      closeDaoyin();
       return;
     }
     // 脉象波形叠在脉诊页之上：先退回脉诊，再关脉诊
@@ -1037,7 +1191,9 @@ SOFTWARE.</pre>
         return;
       }
       case 'meridian': return jumpMeridian(el.dataset.id);
-      case 'point': return jumpPoint(el.dataset.code);
+      case 'point': closeDaoyin(); return jumpPoint(el.dataset.code);
+      case 'daoyin': return openDaoyin(el.dataset.tab);
+      case 'daoyin-close': return closeDaoyin();
       case 'shiliao': return openKnowledge('shiliao');
       case 'recipe': return openKnowledge('shiliao', 'recipes', { recipe: el.dataset.recipe });
       case 'course': return openLesson(C.lessonForDate(new Date()).id);
@@ -1239,8 +1395,13 @@ SOFTWARE.</pre>
   }
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeKnMenus();
+    if (e.key !== 'Escape') return;
+    const dm = $('daoyin-modal');
+    if (dm && !dm.hidden) { closeDaoyin(); return; }
+    closeKnMenus();
   });
+
+  bindDaoyin();
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
