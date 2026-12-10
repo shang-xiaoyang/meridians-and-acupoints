@@ -676,11 +676,25 @@
     if (!selectedCode) showEmptyDetail();
   }
 
+  /* 目标穴在身体背面 / 侧面时，镜头要绕到对应一侧；
+     否则从正面点“背部穴位”的推荐，镜头仍停在正面，只能看到身体。 */
+  function viewDirFor(target) {
+    const out = new THREE.Vector3(target.x, 0, target.z);
+    // 正中线（任脉 / 督脉 / 头顶）用 z 的正负判断前后
+    if (out.lengthSq() < 400) out.set(0, 0, target.z < 0 ? -1 : 1);
+    out.normalize();
+    const cur = camera.position.clone().sub(controls.target).normalize();
+    // 已经在同一侧时保留一点当前角度，避免每次跳转都像重置视角
+    if (out.dot(cur) > 0.15) out.lerp(cur, 0.25);
+    out.y = 0.14;
+    return out.normalize();
+  }
+
   function focusCode(code) {
     const list = markersByCode.get(code);
     if (!list || !list.length) return;
     const target = list[0].position.clone();
-    const dir = camera.position.clone().sub(controls.target).normalize();
+    const dir = viewDirFor(target);
     const pos = target.clone().add(dir.multiplyScalar(430));
     flyTo([pos.x, pos.y, pos.z], [target.x, target.y, target.z], 780);
     badge.textContent = list[0].userData.ap.name_zh;
@@ -715,7 +729,7 @@
     selectPoint(code, { focus: false });
     suppressDetailScroll = false;
     const target = list[0].position.clone();
-    const dir = camera.position.clone().sub(controls.target).normalize();
+    const dir = viewDirFor(target);
     const pos = target.clone().add(dir.multiplyScalar(320));
     flyTo([pos.x, pos.y, pos.z], [target.x, target.y, target.z], 780);
     badge.textContent = list[0].userData.ap.name_zh;
