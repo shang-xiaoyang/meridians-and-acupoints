@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a1f31"/>
+      <stop offset="1" stop-color="#050d17"/>
+    </linearGradient>
+    <linearGradient id="seal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7ff3e4"/>
+      <stop offset="0.5" stop-color="#2dd4bf"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="256" height="256" rx="58" fill="url(#bg)"/>
+  <rect x="7" y="7" width="242" height="242" rx="53" fill="none" stroke="#17465c" stroke-width="2"/>
+
+  <!-- 经脉循行：四角淡青色弧线 + 穴位点 -->
+  <g fill="none" stroke="#2dd4bf" stroke-width="2.5" opacity="0.34" stroke-linecap="round">
+    <path d="M30 196 C 54 166, 36 124, 60 94"/>
+    <path d="M226 60 C 202 90, 220 132, 196 162"/>
+    <path d="M30 60 C 54 90, 36 132, 60 162"/>
+    <path d="M226 196 C 202 166, 220 124, 196 94"/>
+  </g>
+  <g fill="#5eead4" opacity="0.85">
+    <circle cx="43" cy="148" r="3"/>
+    <circle cx="45" cy="112" r="3"/>
+    <circle cx="213" cy="112" r="3"/>
+    <circle cx="211" cy="148" r="3"/>
+  </g>
+
+  <!-- 印章：经 -->
+  <rect x="58" y="58" width="148" height="148" rx="34" fill="#020c16" opacity="0.6"/>
+  <rect x="50" y="50" width="156" height="156" rx="36" fill="url(#seal)"/>
+  <rect x="58" y="58" width="140" height="140" rx="29" fill="none" stroke="#083b3b" stroke-width="2" opacity="0.3"/>
+  <text x="128" y="184" text-anchor="middle"
+        font-family="'Noto Sans CJK SC','Source Han Sans SC','WenQuanYi Micro Hei','Microsoft YaHei',sans-serif"
+        font-size="112" font-weight="700" fill="#04282a">经</text>
+</svg>

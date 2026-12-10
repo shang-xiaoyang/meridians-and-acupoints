@@ -32,3 +32,10 @@ Thumbs.db
 
 # 本地会话 / 规划草稿
 .zcode/
+
+# Linux deb 构建缓存
+.build/
+
+# Python 缓存
+__pycache__/
+*.pyc

@@ -2396,7 +2396,8 @@
     if (!triggerText) return;
     const m = byId.get(activeMeridian);
     // 选中了某穴：下拉显示该穴所属经脉（纯展示，不代表整条经脉高亮）
-    const owner = !m && selectedCode ? byId.get((markersByCode.get(selectedCode) || [])[0]?.userData.ap.meridian) : null;
+    const selMarker = selectedCode ? (markersByCode.get(selectedCode) || [])[0] : null;
+    const owner = !m && selMarker ? byId.get(selMarker.userData.ap.meridian) : null;
     triggerText.textContent = m ? `${m.name} · ${m.count} 穴`
       : owner ? `${owner.name} · 该穴所属`
       : '全部经脉 · 显示 361 经穴';

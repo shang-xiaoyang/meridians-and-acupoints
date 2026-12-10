@@ -21,6 +21,12 @@
       </div>
     </div>
 
+    <!-- 从课程 / 知识页跳进 3D 后的返回入口：放在顶栏，不压在人体画布上 -->
+    <button class="atlas-return" id="atlas-return" style="display:none" title="返回刚才的学习内容">
+      <span class="ar-chev">‹</span>
+      <span id="atlas-return-text">返回</span>
+    </button>
+
     <div class="search-wrap">
       <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="11" cy="11" r="7"></circle>
@@ -99,6 +105,10 @@
         <span class="kn-ico wuxing">行</span>
         <span class="kn-txt"><b>五行</b><em>流注 · 开穴</em></span>
       </button>
+      <button class="kn-card shiliao" data-kn="shiliao" type="button">
+        <span class="kn-ico shiliao">食</span>
+        <span class="kn-txt"><b>食疗</b><em>四季 · 做法</em></span>
+      </button>
     </nav>
 
     <div class="stage-toolbar">
@@ -150,10 +160,6 @@
         <button class="tool" data-layer="points" type="button" aria-pressed="true" title="穴位：显示 / 隐藏全部穴位">穴位</button>
         <button class="tool" id="btn-xray" type="button" aria-pressed="false" title="透视：皮肤变淡，穴位穿透显示，可看到手臂内侧等被遮挡的穴位">透视</button>
       </div>
-      <button class="atlas-return" id="atlas-return" style="display:none" title="返回刚才的学习内容">
-        <span class="ar-chev">‹</span>
-        <span id="atlas-return-text">返回</span>
-      </button>
       <button class="tool immersive-btn" id="btn-immersive" title="全屏查看人体" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
         <span class="imm-label">全屏</span>
@@ -299,6 +305,7 @@
           <button class="kn-item" data-kn="pulse">脉诊 · 寸关尺</button>
           <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
           <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
+          <button class="kn-item" data-kn="shiliao">食疗 · 四季食养</button>
         </div>
       </div>
       <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
@@ -357,6 +364,7 @@
           <button class="kn-item" data-kn="pulse">脉诊 · 寸关尺</button>
           <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
           <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
+          <button class="kn-item" data-kn="shiliao">食疗 · 四季食养</button>
         </div>
       </div>
       <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
@@ -447,6 +455,7 @@
           <button class="kn-item" data-kn="pulse">脉诊 · 寸关尺</button>
           <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
           <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
+          <button class="kn-item" data-kn="shiliao">食疗 · 四季食养</button>
         </div>
       </div>
       <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
@@ -473,6 +482,44 @@
       <section class="wx-pane" id="classics-eight" hidden></section>
       <section class="wx-pane" id="classics-bingji" hidden></section>
       <section class="wx-pane" id="classics-zangqi" hidden></section>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 食疗 · 四季食养 ========== -->
+<div class="wx-modal shiliao-modal" id="shiliao-modal" hidden>
+  <div class="wx-card shiliao-card" role="dialog" aria-modal="true" aria-label="食疗与四季食养">
+    <div class="kn-bar">
+      <button class="kn-back" data-kn-back="shiliao" title="返回 3D 图谱">‹ 图谱</button>
+      <div class="kn-path"><span>知识</span><i>›</i><b>食疗 · 四季食养</b><i>›</i><em class="kn-current">当令推荐</em></div>
+      <div class="kn-switch-wrap">
+        <button class="kn-switch" data-kn-menu aria-haspopup="menu" aria-expanded="false">切换 ▾</button>
+        <div class="kn-menu kn-menu-sm" hidden role="menu">
+          <button class="kn-item" data-kn="pulse">脉诊 · 寸关尺</button>
+          <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
+          <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
+          <button class="kn-item" data-kn="shiliao">食疗 · 四季食养</button>
+        </div>
+      </div>
+      <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
+    </div>
+    <header class="wx-head">
+      <div>
+        <h2>食疗 · 四季食养</h2>
+        <p>药食同源 · 家常做法 · 按节气推荐（学习参考，不替代诊疗）</p>
+      </div>
+      <button class="d-close" id="shiliao-close" title="关闭">✕</button>
+    </header>
+    <nav class="wx-tabs" id="shiliao-tabs">
+      <button class="wx-tab active" data-shiliao-tab="now">当令推荐</button>
+      <button class="wx-tab" data-shiliao-tab="recipes">四季食谱</button>
+      <button class="wx-tab" data-shiliao-tab="principles">食养原则</button>
+    </nav>
+    <div class="wx-body">
+      <section class="wx-pane" id="shiliao-now"></section>
+      <section class="wx-pane" id="shiliao-recipes" hidden></section>
+      <section class="wx-pane" id="shiliao-principles" hidden></section>
+      <section class="wx-pane" id="shiliao-detail" hidden></section>
     </div>
   </div>
 </div>
@@ -528,7 +575,7 @@
   <div class="consent-card" role="dialog" aria-modal="true" aria-labelledby="consent-title">
     <div class="consent-seal">经</div>
     <h2 id="consent-title">欢迎使用「经络穴位」</h2>
-    <p>使用前请阅读<a href="privacy.html" target="_blank" rel="noopener">《隐私政策》</a>。我们不会收集或上传你的个人信息，学习进度只保存在本机。</p>
+    <p>使用前请阅读<a href="privacy.html" data-act="privacy">《隐私政策》</a>。我们不会收集或上传你的个人信息，学习进度只保存在本机。</p>
     <p class="consent-note">通知权限只会在你主动开启提醒时申请，首次启动不会弹出。</p>
     <div class="consent-actions">
       <button type="button" class="btn" data-consent="deny">不同意，退出</button>
@@ -560,6 +607,8 @@
 <script src="js/peiwu.js"></script>
 <!-- 历法：二十四节气与时辰养生 -->
 <script src="js/almanac.js"></script>
+<!-- 食疗：四季食谱与食养原则 -->
+<script src="js/shiliao.js"></script>
 <!-- 学习课程与题库 -->
 <script src="js/course-data.js"></script>
 <!-- 数据 -->

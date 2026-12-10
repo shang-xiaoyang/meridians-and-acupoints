@@ -249,27 +249,29 @@
   }
 
   /* ---------------- 知识弹层：统一开关 / 导航 ---------------- */
-  const KN_NAMES = { pulse: '脉诊', classics: '经典', wuxing: '五行' };
+  const KN_NAMES = { pulse: '脉诊', classics: '经典', wuxing: '五行', shiliao: '食疗' };
 
   function closeModalById(kind) {
     const id = kind === 'pulse' ? 'pulse-modal' : kind === 'pulse-wave' ? 'pulse-wave-modal'
-      : kind === 'classics' ? 'classics-modal' : 'wx-modal';
+      : kind === 'classics' ? 'classics-modal' : kind === 'shiliao' ? 'shiliao-modal' : 'wx-modal';
     const m = $(id);
     if (m) m.hidden = true;
     if (kind === 'pulse' && window.PULSE_UI) return window.PULSE_UI.close();
     if (kind === 'classics' && window.CLASSICS_UI) return window.CLASSICS_UI.close();
     if (kind === 'wuxing' && window.WUXING_UI) return window.WUXING_UI.close();
+    if (kind === 'shiliao' && window.SHILIAO_UI) return window.SHILIAO_UI.close();
     if (kind === 'pulse-wave' && window.PULSE_UI) return window.PULSE_UI.closeWave();
   }
 
   function closeKnowledgePanels() {
-    ['wx-modal', 'pulse-modal', 'pulse-wave-modal', 'classics-modal'].forEach(id => {
+    ['wx-modal', 'pulse-modal', 'pulse-wave-modal', 'classics-modal', 'shiliao-modal'].forEach(id => {
       const m = $(id);
       if (!m || m.hidden) return;
       if (id === 'wx-modal') closeModalById('wuxing');
       else if (id === 'pulse-modal') closeModalById('pulse');
       else if (id === 'pulse-wave-modal') closeModalById('pulse-wave');
       else if (id === 'classics-modal') closeModalById('classics');
+      else if (id === 'shiliao-modal') closeModalById('shiliao');
       else m.hidden = true;
     });
     markKnowledge(null);
@@ -287,7 +289,7 @@
     closeKnMenus();
   }
 
-  function openKnowledge(kind, tab) {
+  function openKnowledge(kind, tab, opts) {
     // 主动打开知识页 = 用户已离开原内容，3D 上的「‹ 返回…」不再有效
     clearAtlasReturn();
     // 3D 上还在放演示：先收起轨迹与徽标，别让动画留在弹层后面
@@ -303,6 +305,10 @@
       window.CLASSICS_UI.open(tab || 'seasons'); ok = true;
     } else if (kind === 'wuxing' && window.WUXING_UI) {
       window.WUXING_UI.open(tab || 'shichen'); ok = true;
+    } else if (kind === 'shiliao' && window.SHILIAO_UI) {
+      if (opts && opts.recipe) window.SHILIAO_UI.openRecipe(opts.recipe);
+      else window.SHILIAO_UI.open(tab || 'now');
+      ok = true;
     }
     if (ok) markKnowledge(kind);
     else pageToast('内容尚未就绪', '3D 与知识数据加载完成后再试一次');
@@ -313,6 +319,7 @@
     if (modal.id === 'wx-modal' && window.WUXING_UI && window.WUXING_UI.reset) window.WUXING_UI.reset();
     else if (modal.id === 'pulse-modal' && window.PULSE_UI && window.PULSE_UI.reset) window.PULSE_UI.reset();
     else if (modal.id === 'classics-modal' && window.CLASSICS_UI && window.CLASSICS_UI.reset) window.CLASSICS_UI.reset();
+    else if (modal.id === 'shiliao-modal' && window.SHILIAO_UI && window.SHILIAO_UI.reset) window.SHILIAO_UI.reset();
   }
 
   /* ---------------- 从课程 / 知识页跳到 3D 后的返回入口 ---------------- */
@@ -320,8 +327,6 @@
 
   function setAtlasReturn(ctx) {
     atlasReturn = ctx || null;
-    // 返回按钮与「图层」入口都在画布左上角，有这个按钮时把图层入口下移一层
-    document.body.classList.toggle('has-atlas-return', !!atlasReturn);
     const btn = $('atlas-return');
     const text = $('atlas-return-text');
     if (!btn || !text) return;
@@ -334,6 +339,7 @@
     else if (KN_NAMES[atlasReturn.kind]) label = '返回' + (atlasReturn.label || KN_NAMES[atlasReturn.kind]);
     text.textContent = label;
     btn.title = '回到刚才的学习内容：' + label.replace(/^返回/, '');
+    btn.setAttribute('aria-label', btn.title);
     btn.style.display = 'inline-flex';
     btn.hidden = false;
   }
@@ -433,6 +439,8 @@
     const mer = window.MERIDIANS.find(m => m.id === sc.meridian) || {};
     const nz = sum.naZi;
     const focusP = sc.focus ? point(sc.focus) : null;
+    const SL = window.SHILIAO;
+    const seasonFoods = SL ? SL.forSeason(sum.season).slice(0, 3) : [];
 
     const hosts = {
       'shichen-card': `
@@ -467,8 +475,18 @@
           </div>
           <blockquote>${tInfo.quote || ''}</blockquote>
           <ul class="act-list">${(tInfo.acts || []).map(a => `<li>${a}</li>`).join('')}</ul>
-          ${tInfo.eat ? `<p class="block-eat"><b>饮食</b>${tInfo.eat}</p>` : ''}
-          <p class="muted src">内容据《素问·四气调神大论》与通行养生资料整理，学习参考，不构成诊疗建议</p>
+          ${tInfo.eat ? `
+          <button class="food-entry" data-act="shiliao" type="button" title="打开食疗 · 四季食养">
+            <span class="food-ico">食</span>
+            <span class="food-txt">
+              <b>饮食</b>
+              <em>${tInfo.eat}</em>
+              <i>看${sum.season}季食疗推荐与做法 →</i>
+            </span>
+          </button>
+          ${seasonFoods.length ? `<div class="food-chips">${seasonFoods.map(f =>
+            `<button class="food-chip" data-act="recipe" data-recipe="${f.id}" type="button">${f.name}</button>`).join('')}</div>` : ''}` : ''}
+          <p class="muted src">内容据《素问·四气调神大论》与通行养生资料整理；食谱为家常做法，学习参考，不构成诊疗建议</p>
         </div>`,
       'kaixue-card': nz ? `
         <div class="home-block">
@@ -695,6 +713,7 @@
         ${row('版本', '1.0 · 人体经络穴位 3D 图谱')}
         ${row('数据与模型', '坐标 Acu361（CC BY-SA 4.0）；人体与解剖分层 Z-Anatomy / BodyParts3D（CC BY-SA）；Three.js（MIT）')}
         ${row('标准参照', 'GB/T 12346-2021 经穴名称与定位；WHO 标准针灸穴位定位（2008）')}
+        ${row('食疗内容', '食养原则据《中国居民膳食指南（2022）》；食药物质范围据国家卫健委目录及 2023 年第 9 号公告；食谱为家常做法')}
         ${row('许可说明', 'Acu361 / Z-Anatomy 均要求署名并相同方式共享；点「查看」看完整署名', `<button class="btn" data-act="licenses">查看</button>`)}
         <div class="license-box" id="license-box" hidden>
           <h4>Acu361 · 穴位坐标与经线</h4>
@@ -841,11 +860,16 @@ SOFTWARE.</pre>
       if (window.PULSE_UI) window.PULSE_UI.closeWave();
       return;
     }
-    for (const id of ['wx-modal', 'pulse-modal', 'classics-modal']) {
+    for (const id of ['wx-modal', 'pulse-modal', 'classics-modal', 'shiliao-modal']) {
       const m = $(id);
       if (m && !m.hidden) {
         if (id === 'classics-modal' && window.CLASSICS_UI) return window.CLASSICS_UI.close();
         if (id === 'pulse-modal' && window.PULSE_UI) return window.PULSE_UI.close();
+        // 食疗：食谱详情先退回列表，再关面板
+        if (id === 'shiliao-modal' && window.SHILIAO_UI) {
+          if (window.SHILIAO_UI.back && window.SHILIAO_UI.back()) return;
+          return window.SHILIAO_UI.close();
+        }
         // 五行面板同时停止「运行演示」等状态，统一走关闭函数
         if (id === 'wx-modal') { $('wx-close').click(); return; }
       }
@@ -941,6 +965,8 @@ SOFTWARE.</pre>
 
     const el = e.target.closest('[data-act],[data-lesson],[data-hour]');
     if (!el) return;
+    // 链接也能带 data-act（首次隐私弹窗里的《隐私政策》），走应用内弹层，不让页面跳走
+    if (el.tagName === 'A') e.preventDefault();
     const act = el.dataset.act;
     if (act !== 'diag') dbg('act ' + (act || el.dataset.lesson || ('hour' + el.dataset.hour)));
 
@@ -991,7 +1017,9 @@ SOFTWARE.</pre>
       case 'privacy-close': {
         const modal = $('privacy-modal');
         if (modal) modal.hidden = true;
-        document.body.classList.remove('consent-lock');
+        // 首次同意弹窗还开着时，关闭隐私政策不能解除页面锁
+        const consent = $('privacy-consent');
+        if (!consent || consent.hidden) document.body.classList.remove('consent-lock');
         return;
       }
       case 'revoke-consent': {
@@ -1010,6 +1038,8 @@ SOFTWARE.</pre>
       }
       case 'meridian': return jumpMeridian(el.dataset.id);
       case 'point': return jumpPoint(el.dataset.code);
+      case 'shiliao': return openKnowledge('shiliao');
+      case 'recipe': return openKnowledge('shiliao', 'recipes', { recipe: el.dataset.recipe });
       case 'course': return openLesson(C.lessonForDate(new Date()).id);
       case 'course-back': courseMode = 'list'; return renderCourse();
       case 'quiz-start': return startQuiz();

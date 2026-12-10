@@ -411,11 +411,15 @@
   const TYPE_CATS = ['脉位', '脉率', '脉力', '脉形'];
   const typePulse = name => PULSES.find(p => p.n === name) || PULSES[0];
   const typeCfg = name => WAVE[name] || WAVE_DEFAULT;
-  function typeOptions(selected) {
-    return TYPE_CATS.map(cat => `<optgroup label="${cat}">` +
-      PULSES.filter(p => p.cat === cat).map(p =>
-        `<option value="${p.n}"${p.n === selected ? ' selected' : ''}>${p.n}脉</option>`).join('') +
-      '</optgroup>').join('');
+  function typeMenu(selected) {
+    return TYPE_CATS.map(cat =>
+      `<div class="pw-select-group">${cat}</div>` +
+      PULSES.filter(p => p.cat === cat).map(p => {
+        const on = p.n === selected;
+        return `<button class="pw-select-opt${on ? ' active' : ''}" type="button"
+          data-pos-type-opt="${p.n}" role="option" aria-selected="${on}">${p.n}脉</button>`;
+      }).join('')
+    ).join('');
   }
 
   /* 把当前部位的脉象应用到标题 / 脉率 / 指力条 / 脉象说明 */
@@ -477,7 +481,9 @@
     </div>`;
   }
 
-  /* 六部格正下方的「本部脉象」设置：选中右手也能立刻看到 */
+  /* 六部格正下方的「本部脉象」设置：选中右手也能立刻看到。
+     用自绘下拉替代原生 <select>：桌面浏览器里原生下拉按下展开、松开就会
+     直接提交指针下的选项，手机上则是另一套系统弹层，体验不一致。 */
   function renderSixEdit() {
     const host = $('pw-six-edit');
     const p = POS_BY_KEY[PW.pos];
@@ -485,10 +491,57 @@
     const cur = PW.types[PW.pos] || '';
     host.innerHTML = `<div class="pw-six-edit-row">
       <span class="pw-six-edit-where">当前 <b>${p.hand}手 · ${p.spot}</b><em>${p.organShort}</em></span>
-      <select class="pw-select" id="pw-pos-type" aria-label="设置${p.hand}手${p.spot}部脉象">${typeOptions(cur)}</select>
+      <button class="pw-select-trigger" id="pw-pos-trigger" type="button"
+              aria-haspopup="listbox" aria-expanded="false" aria-controls="pw-pos-menu"
+              aria-label="设置${p.hand}手${p.spot}部脉象">
+        <span id="pw-pos-type-label">${cur ? cur + '脉' : '选择脉象'}</span>
+        <span class="pw-select-caret" aria-hidden="true">▾</span>
+      </button>
       <button class="pw-apply-all" data-apply-all title="把本部脉象应用到六部">六部同用</button>
       <button class="pw-apply-all" data-demo-six title="载入一组六部不同的教学示例">示例</button>
-    </div>`;
+    </div>
+    <div class="pw-select-menu" id="pw-pos-menu" role="listbox" aria-label="脉象选择" hidden>${typeMenu(cur)}</div>`;
+  }
+
+  /* 只更新现有触发器的文字 / 菜单选中态，不重建节点 */
+  function syncSixEdit() {
+    const host = $('pw-six-edit');
+    const p = POS_BY_KEY[PW.pos];
+    if (!host || !p) return;
+    const cur = PW.types[PW.pos] || '';
+    const label = $('pw-pos-type-label');
+    if (!label) { renderSixEdit(); return; }
+    const where = host.querySelector('.pw-six-edit-where');
+    if (where) where.innerHTML = `当前 <b>${p.hand}手 · ${p.spot}</b><em>${p.organShort}</em>`;
+    label.textContent = cur ? cur + '脉' : '选择脉象';
+    const trigger = $('pw-pos-trigger');
+    if (trigger) trigger.setAttribute('aria-label', `设置${p.hand}手${p.spot}部脉象`);
+    const menu = $('pw-pos-menu');
+    if (menu) {
+      menu.querySelectorAll('.pw-select-opt').forEach(b => {
+        const on = b.dataset.posTypeOpt === cur;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+  }
+
+  /* 自绘下拉开关：菜单在触发器下方展开，不依赖原生弹层 */
+  function setPickerOpen(open) {
+    const menu = $('pw-pos-menu');
+    const trigger = $('pw-pos-trigger');
+    if (!menu || !trigger) return;
+    menu.hidden = !open;
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      const act = menu.querySelector('.pw-select-opt.active');
+      if (act) {
+        // 以菜单自身为滚动容器计算，避免 offsetParent 不是 menu 时把页面一起滚走
+        const mr = menu.getBoundingClientRect();
+        const ar = act.getBoundingClientRect();
+        menu.scrollTop += (ar.top - mr.top) - (menu.clientHeight - act.offsetHeight) / 2;
+      }
+    }
   }
 
   /* 当前手三部的脉象摘要：同脉时明确提示“波形会相同” */
@@ -519,6 +572,7 @@
     'R-cun': '浮', 'R-guan': '缓', 'R-chi': '沉'
   };
   function applyDemoTypes() {
+    setPickerOpen(false);
     POSITIONS.forEach(p => {
       if (DEMO_TYPES[p.key]) PW.types[p.key] = DEMO_TYPES[p.key];
     });
@@ -545,7 +599,7 @@
       ? '三部同屏 · 传导时间差已放大（示意）'
       : '脉波示意 · 非真实测量';
     renderPosInfo();
-    renderSixEdit();
+    syncSixEdit();
     renderSixSummary();
     // 与「寸关尺分候」页保持同步，回去时仍停在同一个部位
     selectedPos = PW.pos;
@@ -556,6 +610,7 @@
 
   function setWavePos(key) {
     if (!POS_BY_KEY[key]) return;
+    setPickerOpen(false);
     PW.pos = key;
     applyEffectivePulse();
     updateWavePosUI();
@@ -572,6 +627,7 @@
   }
 
   function applyAllTypes() {
+    setPickerOpen(false);
     const name = PW.types[PW.pos];
     if (!name) return;
     POSITIONS.forEach(p => { PW.types[p.key] = name; });
@@ -800,6 +856,7 @@
 
   function closeWave() {
     stopWaveLoop();
+    setPickerOpen(false);
     PW.open = false;
     const modal = $('pulse-wave-modal');
     if (modal) modal.hidden = true;
@@ -872,14 +929,29 @@
       });
       const sixEdit = $('pw-six-edit');
       if (sixEdit) {
-        sixEdit.addEventListener('change', e => {
-          if (e.target && e.target.id === 'pw-pos-type') setPosType(e.target.value);
-        });
         sixEdit.addEventListener('click', e => {
+          if (e.target.closest('#pw-pos-trigger')) {
+            const menu = $('pw-pos-menu');
+            setPickerOpen(!!(menu && menu.hidden));
+            return;
+          }
+          const opt = e.target.closest('[data-pos-type-opt]');
+          if (opt) {
+            setPosType(opt.dataset.posTypeOpt);
+            setPickerOpen(false);
+            return;
+          }
           if (e.target.closest('[data-apply-all]')) applyAllTypes();
           else if (e.target.closest('[data-demo-six]')) applyDemoTypes();
         });
       }
+      // 点下拉菜单以外的地方收起；菜单是触发器下面的独立面板，两个都要排除
+      document.addEventListener('click', e => {
+        const menu = $('pw-pos-menu');
+        if (!menu || menu.hidden) return;
+        if (e.target.closest('#pw-pos-menu') || e.target.closest('#pw-pos-trigger')) return;
+        setPickerOpen(false);
+      });
       const posInfo = $('pw-pos-info');
       if (posInfo) {
         posInfo.addEventListener('click', e => {
@@ -931,10 +1003,24 @@
     }
 
     document.addEventListener('keydown', e => {
+      // 自绘下拉展开时，Esc 先收起菜单，不要把整个波形弹层关掉
+      const menu = $('pw-pos-menu');
+      if (e.key === 'Escape' && menu && !menu.hidden) {
+        e.preventDefault();
+        setPickerOpen(false);
+        return;
+      }
+      // 焦点在下拉 / 输入框里时，方向键交给控件自己处理；
+      // 否则下面「←/→ 上一脉 / 下一脉」会把下拉里的按键截走，看起来像刚点开就跳脉。
+      const tag = e.target && e.target.tagName;
+      if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA'
+          || (e.target && e.target.isContentEditable)) return;
+      const inPicker = e.target && e.target.closest
+        && !!(e.target.closest('#pw-pos-trigger') || e.target.closest('#pw-pos-menu'));
       if (e.key === 'Escape') {
         if (wave && !wave.hidden) { closeWave(); return; }
         if (!modal.hidden) closeModal();
-      } else if (wave && !wave.hidden && !modal.hidden) {
+      } else if (!inPicker && wave && !wave.hidden && !modal.hidden) {
         if (e.key === 'ArrowLeft') { e.preventDefault(); stepWave(-1); }
         else if (e.key === 'ArrowRight') { e.preventDefault(); stepWave(1); }
       }
