@@ -10,6 +10,7 @@ const root = path.join(__dirname, '..');
 const dist = path.join(root, 'dist', 'site');
 const entries = ['index.html', 'privacy.html', 'css', 'js', 'data', 'assets'];
 
+fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
 for (const name of entries) {
   const src = path.join(root, name);
