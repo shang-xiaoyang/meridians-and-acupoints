@@ -129,13 +129,10 @@ html[data-native="1"] .topbar::before{ height: var(--app-top, 0px); }
 .brand{ display: flex; align-items: center; gap: 13px; flex: 0 0 auto; }
 .brand-seal{
   width: 42px; height: 42px;
-  display: grid; place-items: center;
-  font-size: 22px; font-weight: 700;
-  color: #06121f;
+  flex: 0 0 auto;
   border-radius: 13px;
-  background: linear-gradient(145deg, var(--accent), var(--accent-2));
-  box-shadow: 0 0 22px rgba(79,209,255,0.55), inset 0 0 10px rgba(255,255,255,0.4);
-  font-family: "STKaiti","KaiTi", var(--font);
+  background: url("../assets/brand/seal-256.png") center / contain no-repeat;
+  filter: drop-shadow(0 6px 16px rgba(0,0,0,0.35));
 }
 .brand-text h1{
   font-size: 17px; font-weight: 700; letter-spacing: 0.5px;
@@ -2506,16 +2503,9 @@ body.consent-lock{ overflow: hidden; }
   text-align: center;
 }
 .consent-seal{
-  width: 52px; height: 52px;
+  width: 56px; height: 56px;
   margin: 0 auto 10px;
-  display: grid; place-items: center;
-  border-radius: 14px;
-  border: 1px solid rgba(94, 224, 192, .55);
-  background: rgba(94, 224, 192, .08);
-  color: #5ee0c0;
-  font-size: 25px;
-  font-weight: 700;
-  box-shadow: 0 0 26px rgba(94, 224, 192, .16) inset;
+  background: url("../assets/brand/seal-256.png") center / contain no-repeat;
 }
 .consent-card h2{
   margin: 0 0 10px;

@@ -1,4 +1,4 @@
-/* 把站点根目录的 index.html / privacy.html / css / js / data 同步到 app/www（Capacitor 的 web 资源目录） */
+/* 把站点根目录的 index.html / privacy.html / css / js / data / assets 同步到 app/www（Capacitor 的 web 资源目录） */
 const fs = require('fs');
 const path = require('path');
 
@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..');
 const out = path.join(__dirname, 'www');
 
 fs.mkdirSync(out, { recursive: true });
-for (const name of ['index.html', 'privacy.html', 'css', 'js', 'data']) {
+for (const name of ['index.html', 'privacy.html', 'css', 'js', 'data', 'assets']) {
   const src = path.join(root, name);
   if (!fs.existsSync(src)) continue;
   const dst = path.join(out, name);

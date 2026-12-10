@@ -24,6 +24,7 @@ const sourceFiles = [
   ...walk(path.join(root, 'css'), 'css'),
   ...walk(path.join(root, 'data'), 'data'),
   ...walk(path.join(root, 'js'), 'js'),
+  ...walk(path.join(root, 'assets'), 'assets'),
   'index.html',
   'privacy.html'
 ];

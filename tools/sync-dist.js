@@ -1,5 +1,5 @@
 /* 把源码里的站点文件同步到 dist/site（线上部署目录）：
- * index.html / privacy.html / css / js / data 原样复制，并顺带更新 dist/xueweibiao-site.zip。
+ * index.html / privacy.html / css / js / data / assets 原样复制，并顺带更新 dist/xueweibiao-site.zip。
  * 用法：node tools/sync-dist.js
  */
 const fs = require('fs');
@@ -8,7 +8,7 @@ const { execFileSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const dist = path.join(root, 'dist', 'site');
-const entries = ['index.html', 'privacy.html', 'css', 'js', 'data'];
+const entries = ['index.html', 'privacy.html', 'css', 'js', 'data', 'assets'];
 
 fs.mkdirSync(dist, { recursive: true });
 for (const name of entries) {
