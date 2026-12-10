@@ -2383,6 +2383,16 @@ html[data-native="1"] .shell-head{ padding-top: calc(var(--app-top, 0px) + 9px);
 .set-row p{ margin-top: 4px; font-size: 11px; line-height: 1.6; color: var(--txt-faint); max-width: 46ch; }
 .set-row > div:last-child{ flex: 0 0 auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 .set-row .btn{ height: 32px; padding: 0 12px; font-size: 12px; }
+/* 通知未授权提示（首页） */
+.notify-banner{
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 0 12px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid rgba(255,190,90,0.38);
+  background: rgba(255,170,60,0.10); color: #ffd79a; font-size: 12.5px; line-height: 1.5;
+}
+.notify-banner[hidden]{ display: none; }
+.notify-banner .btn{ flex: 0 0 auto; height: 30px; padding: 0 11px; font-size: 12px; }
+.set-warn{ color: #ffc46b; }
 .license-box{
   margin: 2px 0 12px; padding: 12px 14px;
   border-radius: 10px; border: 1px solid rgba(120,180,255,0.16);

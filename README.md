@@ -53,7 +53,7 @@
 
 **提醒规则**：时辰提醒在 05 / 07 / 09 / 11 / 13 / 15 / 17 / 19 / 21 点整（夜间 21:00–05:00 静默），正文带当令经脉提示和当前时辰的导引动作名；节气提醒在每个节气当天 08:00；学习提醒每天 20:30。网页版只在页面打开时提醒，安卓 APP 用系统定时，关掉页面 / 息屏也能收到。
 
-安卓首次打开会申请通知权限。小米 / MIUI 还需在系统设置里允许「自启动」，并把省电策略改为「无限制」，否则提醒可能延迟。
+安卓**不会在首启自动申请通知权限**：只有你在设置里主动打开提醒开关（或点「申请权限」）时才弹系统授权；Android 12+ 还需在「闹钟和提醒」里允许精确提醒，设置页会显示状态并提供入口。小米 / MIUI 还需在系统设置里允许「自启动」，并把省电策略改为「无限制」，否则提醒可能延迟。
 
 节气时刻由太阳视黄经推算（Meeus 简化式 + 经验修正），与天文年历对照 2024–2026 年 15 个节气，最大误差 11.8 分钟（`node tools/check-almanac.js`）。课程里的 70 个穴位全部与图谱数据交叉校验（`node tools/check-course.js`）。
 
@@ -97,7 +97,7 @@ node tools/build-apk.js release   # 签名 release 版 → dist/meridians-acupoi
 
 签名密钥与口令**不进仓库**（`.gitignore` 已排除 `*.jks`、`*.keystore`、`keystore.properties`）：把 keystore 放到 `app/android/xueweibiao-release.jks`，在 `app/android/keystore.properties` 里写 `storeFile / keyAlias / storePassword / keyPassword`，或直接设置环境变量 `XWB_KS_PASS`。签名文件请离线备份，换密钥后旧安装无法覆盖升级。
 
-版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`（当前 3 / 1.2），商店升级要求 `versionCode` 递增；产物名固定为 `meridians-acupoints.apk`，不随版本变化。
+版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`（当前 4 / 1.3），商店升级要求 `versionCode` 递增；产物名固定为 `meridians-acupoints.apk`，不随版本变化。
 
 流程：`app/sync-web.js` 把根目录的 `index.html / css / js / data` 复制到 `app/www` → `cap sync android`（同时注册原生插件）→ Gradle `assembleDebug` / `assembleRelease` → release 版再 zipalign + apksigner。
 
@@ -163,7 +163,7 @@ sudo dpkg -i dist/meridians-acupoints_1.2_amd64.deb
 3. **隐私与合规**
    - 隐私政策（可放在线上站点的一页），写明：不收集个人信息、学习进度仅存本机、通知权限用途；**如后续加登录 / 云同步，必须同步更新，并提供账号注销**。
    - 首次启动隐私弹窗（审核常查）；应用内要能再次打开隐私政策。
-   - 权限最小化：目前只用到通知权限；Android 13+ 的 `POST_NOTIFICATIONS` 需运行时申请。
+   - 权限最小化：通知（含 Android 12+ 的精确提醒，需用户单独授权）只在用户主动开启提醒时申请；`POST_NOTIFICATIONS` 为 Android 13+ 运行时权限。
 4. **打包与签名**
    - 每个商店上传同一份签名 APK；**keystore 必须长期离线备份**（本仓库不含 `.jks`，见上文「安卓 APK」），丢失后无法覆盖升级。
    - 商店可能询问 64 位支持；本项目没有 native `.so`，WebView 壳不受影响，按表单如实填写。

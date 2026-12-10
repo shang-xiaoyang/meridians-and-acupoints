@@ -14,7 +14,7 @@
   const C = window.COURSE;
   const DY = window.DAOYIN;
   /* 版本号：与 app/android/app/build.gradle 的 versionName 同步，发版时两处一起改 */
-  const APP_VERSION = '1.2';
+  const APP_VERSION = '1.3';
 
   const KEY = 'xwb.app.v1';
   const CONSENT_KEY = 'xwb_privacy_consent_v1';
@@ -112,6 +112,35 @@
       return (await Notification.requestPermission()) === 'granted';
     },
 
+    /* Android 12+ 精确闹钟授权状态；未授权时插件会降级成不精确闹钟，锁屏会延迟 */
+    async exactStatus() {
+      if (!isNative()) return 'web';
+      const { LocalNotifications } = window.Capacitor.Plugins;
+      try {
+        const st = await LocalNotifications.checkExactNotificationSetting();
+        return st.exact_alarm || 'unknown';
+      } catch (e) { return 'unknown'; }
+    },
+
+    /* 跳到系统「闹钟和提醒」授权页；用户改完后系统可能重建 Activity，回来会重新 boot */
+    async openExactSetting() {
+      if (!isNative()) return false;
+      const { LocalNotifications } = window.Capacitor.Plugins;
+      if (!LocalNotifications.changeExactNotificationSetting) return false;
+      await LocalNotifications.changeExactNotificationSetting();
+      return true;
+    },
+
+    /* 当前系统里登记的通知条数（诊断用） */
+    async pendingCount() {
+      if (!isNative()) return 0;
+      const { LocalNotifications } = window.Capacitor.Plugins;
+      try {
+        const p = await LocalNotifications.getPending();
+        return (p && p.notifications ? p.notifications.length : 0);
+      } catch (e) { return -1; }
+    },
+
     /* 立即发一条（测试 / 网页在前台时） */
     async now(title, body, tag) {
       if (isNative()) {
@@ -153,17 +182,25 @@
 
       const list = [];
       if (S.notify.enabled && S.notify.shichen) {
-        for (const h of A.REMIND_HOURS) {
-          if (!S.hours[h]) continue;
-          const s = A.shichenAt(h, W);
-          list.push({
-            id: 100 + h,
-            title: `${s.zhi}时 · ${s.name}`,
-            body: shichenBody(s),
-            channelId: chan('shichen'),
-            smallIcon: 'ic_stat_acupoint',
-            schedule: { on: { hour: h, minute: 0 }, repeats: true, allowWhileIdle: true }
-          });
+        /* 不要用 on + repeats：插件重排重复闹钟时用 RTC（不唤醒设备），
+           锁屏/Doze 下 05:00、07:00 这类点会拖到用户亮屏才补发。
+           改为按天预排一次性 at（14 天 × 最多 9 个点），每次启动/改设置重建。 */
+        const now = new Date();
+        for (let d = 0; d < 14; d++) {
+          for (const h of A.REMIND_HOURS) {
+            if (!S.hours[h]) continue;
+            const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, 0, 0, 0);
+            if (at <= now) continue;
+            const s = A.shichenAt(h, W);
+            list.push({
+              id: 20000 + d * 100 + h,
+              title: `${s.zhi}时 · ${s.name}`,
+              body: shichenBody(s),
+              channelId: chan('shichen'),
+              smallIcon: 'ic_stat_acupoint',
+              schedule: { at, allowWhileIdle: true }
+            });
+          }
         }
       }
       if (S.notify.enabled && S.notify.term) {
@@ -443,9 +480,9 @@
     const lesson = C.lessonForDate(now);
     const lessonDone = S.progress.done[todayKey()] === lesson.id;
     const tInfo = sum.termInfo;
-    const nextIdx = A.REMIND_HOURS.findIndex(h => h > now.getHours());
-    const nextHour = nextIdx >= 0 ? A.REMIND_HOURS[nextIdx] : A.REMIND_HOURS[0];
-    const nextSc = A.shichenAt(nextHour, W);
+    const activeHours = A.REMIND_HOURS.filter(h => S.hours[h]);
+    const nextHour = activeHours.find(h => h > now.getHours()) || activeHours[0] || null;
+    const nextSc = nextHour ? A.shichenAt(nextHour, W) : null;
     const mer = window.MERIDIANS.find(m => m.id === sc.meridian) || {};
     const nz = sum.naZi;
     const focusP = sc.focus ? point(sc.focus) : null;
@@ -456,6 +493,10 @@
 
     const hosts = {
       'shichen-card': `
+        <div class="notify-banner" id="notify-banner" hidden>
+          <span>提醒已开启，但通知权限未授权，到点不会弹出。</span>
+          <button class="btn" data-act="perm">开启通知</button>
+        </div>
         <div class="home-hero">
           <div class="hero-date">
             <strong>${now.getMonth() + 1} 月 ${now.getDate()} 日</strong>
@@ -476,7 +517,7 @@
           <div class="block-actions">
             <button class="btn btn-primary" data-act="meridian" data-id="${sc.meridian}">在 3D 中看「${sc.name}」</button>
             ${sc.focus ? `<button class="btn" data-act="point" data-code="${sc.focus}">查看${focusP.name || pointName(sc.focus)}</button>` : ''}
-            <span class="muted">下一提醒 ${pad(nextHour)}:00 · ${nextSc.zhi}时</span>
+            ${S.notify.enabled && nextSc ? `<span class="muted">下一提醒 ${pad(nextHour)}:00 · ${nextSc.zhi}时</span>` : '<span class="muted">提醒未开启</span>'}
           </div>
         </div>`,
       'daoyin-card': dy ? `
@@ -553,6 +594,18 @@
         </div>`
     };
     $('pane-home').innerHTML = Object.keys(hosts).map(k => `<div id="${k}">${hosts[k]}</div>`).join('');
+    refreshNotifyBanner();
+  }
+
+  /* 首页提示：提醒开着但未授权时给一键申请入口（首启仍不自动弹系统权限） */
+  function refreshNotifyBanner() {
+    const el = $('notify-banner');
+    if (!el) return;
+    if (!isNative() || !S.notify.enabled) { el.hidden = true; return; }
+    const { LocalNotifications } = window.Capacitor.Plugins;
+    LocalNotifications.checkPermissions().then(st => {
+      el.hidden = st.display === 'granted';
+    }).catch(() => { el.hidden = false; });
   }
 
   /* ---------------- 导引弹层 ---------------- */
@@ -848,8 +901,9 @@
       <div class="set-group">
         <h3>通知状态</h3>
         ${row('系统权限', `<span id="perm-state">${perm}</span>`, `<button class="btn" data-act="perm">申请权限</button>`)}
+        ${row('精确提醒', 'Android 12+ 需单独允许「闹钟和提醒」，否则锁屏会延迟', `<span id="exact-state">检测中…</span><button class="btn" id="exact-btn" data-act="exact">去开启</button>`)}
+        ${row('已排程', '系统里当前登记的提醒条数；改设置或升级后可重建', `<span id="pending-state">检测中…</span><button class="btn" data-act="resched">重建</button>`)}
         ${row('立即测试', '发一条测试通知，确认能收到', `<button class="btn" data-act="test">发送</button>`)}
-        ${row('重新排程', '修改设置后点此重建全部定时', `<button class="btn" data-act="resched">重建</button>`)}
         <p class="pane-note">小米 / MIUI 等系统会限制后台自启动：请到「设置 → 应用管理 → 经络穴位 → 省电策略」改为无限制，并允许通知。</p>
       </div>
       <div class="set-group">
@@ -908,6 +962,31 @@ SOFTWARE.</pre>
       }).catch(() => {
         const el = $('perm-state');
         if (el) el.textContent = '无法读取（请到系统设置检查）';
+      });
+      LocalNotifications.checkExactNotificationSetting().then(st => {
+        const el = $('exact-state');
+        if (!el) return;
+        const ok = st.exact_alarm === 'granted';
+        el.textContent = ok ? '已授权' : '未授权（锁屏可能延迟）';
+        el.classList.toggle('set-warn', !ok);
+        const btn = $('exact-btn');
+        if (btn) {
+          btn.disabled = ok;
+          btn.textContent = ok ? '已开启' : '去开启';
+        }
+      }).catch(() => {
+        const el = $('exact-state');
+        if (el) el.textContent = '无法读取（Android 11 及以下无需设置）';
+      });
+      LocalNotifications.getPending().then(p => {
+        const el = $('pending-state');
+        if (!el) return;
+        const n = p && p.notifications ? p.notifications.length : 0;
+        el.textContent = n ? `${n} 条` : (S.notify.enabled ? '0 条（点右侧重建）' : '0 条');
+        el.classList.toggle('set-warn', S.notify.enabled && !n);
+      }).catch(() => {
+        const el = $('pending-state');
+        if (el) el.textContent = '无法读取';
       });
     }
   }
@@ -1227,14 +1306,34 @@ SOFTWARE.</pre>
         save(); renderSettings();
         if (isNative()) {
           const r = await Notify.reschedule();
-          pageToast('提醒已更新', r.count ? `已排程 ${r.count} 条` : '已全部关闭');
+          const exact = await Notify.exactStatus();
+          pageToast('提醒已更新', r.count
+            ? `已排程 ${r.count} 条` + (exact === 'granted' ? '' : '（精确提醒未开启，锁屏可能延迟）')
+            : '已全部关闭');
         }
         return;
       }
       case 'perm': {
         const ok = await Notify.ensurePermission();
-        pageToast(ok ? '已获得通知权限' : '未获得通知权限', ok ? '到点会收到提醒' : '请在系统设置中允许通知');
+        if (ok && isNative()) {
+          const r = await Notify.reschedule();
+          pageToast('已获得通知权限', `已排程 ${r.count} 条提醒`);
+        } else {
+          pageToast(ok ? '已获得通知权限' : '未获得通知权限', ok ? '到点会收到提醒' : '请在系统设置中允许通知');
+        }
+        refreshNotifyBanner();
         renderSettings();
+        return;
+      }
+      case 'exact': {
+        if (!isNative()) return pageToast('网页版', '浏览器不需要精确提醒设置');
+        try {
+          await Notify.openExactSetting();
+          // 系统页面返回后 Activity 可能重建；没重建的话稍后刷新状态
+          setTimeout(() => renderSettings(), 800);
+        } catch (e) {
+          pageToast('无法打开设置', '请到系统设置 → 应用 → 特殊权限 → 闹钟和提醒');
+        }
         return;
       }
       case 'test': {
@@ -1247,7 +1346,9 @@ SOFTWARE.</pre>
       case 'resched': {
         if (!isNative()) return pageToast('网页版', '网页版无需排程，页面打开时会按时提醒');
         const r = await Notify.reschedule();
-        pageToast('已重建定时', `共 ${r.count} 条`);
+        const exact = await Notify.exactStatus();
+        pageToast('已重建定时', `共 ${r.count} 条` + (exact === 'granted' ? '' : '；精确提醒未开启，锁屏可能延迟'));
+        renderSettings();
         return;
       }
       case 'clear-data':

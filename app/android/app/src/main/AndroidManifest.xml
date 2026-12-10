@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -38,4 +38,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 12+ 精确闹钟：到点唤醒设备，锁屏/Doze 下不延迟。
+         不用 USE_EXACT_ALARM（自动授予，但商店仅限闹钟/日历类，审核风险高）；
+         这里声明后仍需用户在「闹钟和提醒」里授权，设置页会引导。 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 </manifest>
