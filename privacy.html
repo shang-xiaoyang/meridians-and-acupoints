@@ -4,7 +4,17 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#07101d" />
-<title>隐私政策 · 经穴图志</title>
+<title>隐私政策 · 循经识穴</title>
+<script>
+/* 与应用内共用同一份主题设置（iframe 内也能跟随） */
+(function () {
+  try {
+    var t = (JSON.parse(localStorage.getItem('xwb.app.v1') || '{}') || {}).theme || 'auto';
+    var light = t === 'light' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+  } catch (e) { /* 忽略 */ }
+})();
+</script>
 <style>
   :root {
     --bg: #07101d;
@@ -78,15 +88,42 @@
   code { color: var(--gold); font-size: 13px; }
   html.embed .back { display: none; }
   html.embed body { padding-top: 12px; }
+
+  /* 浅色主题（宣纸）：与应用内一致 */
+  [data-theme="light"] {
+    --bg: #f7f2e7;
+    --panel: #fdfaf2;
+    --line: rgba(96, 78, 50, .18);
+    --text: #2c2822;
+    --muted: #5c5548;
+    --accent: #0d6f8c;
+    --gold: #8a5f0e;
+  }
+  [data-theme="light"] body {
+    background: radial-gradient(circle at 50% -10%, #fdf8ee 0, var(--bg) 55%) fixed;
+  }
+  [data-theme="light"] .card {
+    background: linear-gradient(180deg, rgba(255, 253, 247, .96), rgba(246, 239, 226, .96));
+    box-shadow: 0 12px 40px rgba(96, 78, 50, .14);
+  }
+  [data-theme="light"] h2,
+  [data-theme="light"] th { color: #2c2822; }
+  [data-theme="light"] .seal {
+    border-color: rgba(13, 111, 140, .45);
+    background: rgba(13, 111, 140, .07);
+    box-shadow: none;
+  }
+  [data-theme="light"] .back,
+  [data-theme="light"] a { border-color: rgba(13, 111, 140, .35); }
 </style>
 </head>
 <body>
 <main>
   <div class="top">
-    <div class="seal">经</div>
+    <div class="seal">循</div>
     <div>
       <h1>隐私政策</h1>
-      <p class="sub">经穴图志 · 经络穴位 3D 图谱</p>
+      <p class="sub">循经识穴 · 经络穴位 3D 图谱</p>
     </div>
   </div>
 
@@ -94,7 +131,7 @@
 
   <div class="card">
     <h2>一、适用范围</h2>
-    <p>本政策适用于「经穴图志」（Android 包名 <code>com.xueweibiao.atlas</code>，以下简称“本应用”）。本应用是一款中医经络穴位学习与参考工具，提供 3D 人体、穴位定位、经脉循行、课程与养生提醒等功能。</p>
+    <p>本政策适用于「循经识穴」（Android 包名 <code>com.xueweibiao.atlas</code>，以下简称“本应用”）。本应用是一款中医经络穴位学习与参考工具，提供 3D 人体、穴位定位、经脉循行、课程与养生提醒等功能。</p>
     <p>开发者：<span class="todo">XueweiBiao（个人开发者）</span></p>
     <p>联系渠道：应用商店详情页的「开发者联系」入口；我们会在收到反馈后尽快回复。</p>
   </div>
@@ -195,7 +232,7 @@
     <p class="muted">生效日期：2026-12-09<br>最近更新：2026-12-09</p>
   </div>
 
-  <p class="foot">© 2026 经穴图志 · 本页面可离线打开，也可通过公开 URL 访问</p>
+  <p class="foot">© 2026 循经识穴 · 本页面可离线打开，也可通过公开 URL 访问</p>
 </main>
 <script>
   if (location.search.indexOf('embed=1') !== -1) document.documentElement.classList.add('embed');

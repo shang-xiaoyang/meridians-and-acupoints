@@ -4,8 +4,20 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#07101d" />
-<meta name="application-name" content="经穴图志" />
-<title>经穴图志 · 经络穴位 3D 解剖图谱 | 361 经穴 + 奇穴 · WHO 标准坐标</title>
+<script>
+/* 首帧前定主题，避免深色闪一下再变浅色（设置里可切「跟随系统 / 浅色 / 深色」） */
+(function () {
+  try {
+    var t = (JSON.parse(localStorage.getItem('xwb.app.v1') || '{}') || {}).theme || 'auto';
+    var light = t === 'light' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', light ? '#f7f2e7' : '#07101d');
+  } catch (e) { /* 隐私模式下按默认深色 */ }
+})();
+</script>
+<meta name="application-name" content="循经识穴" />
+<title>循经识穴 · 经络穴位 3D 解剖图谱 | 361 经穴 + 奇穴 · WHO 标准坐标</title>
 <link rel="icon" type="image/png" sizes="64x64" href="assets/brand/favicon-64.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/apple-touch-180.png" />
 <link rel="stylesheet" href="css/style.css" />
@@ -17,9 +29,9 @@
   <!-- ========== 顶部栏 ========== -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-seal" role="img" aria-label="经穴图志"></div>
+      <div class="brand-seal" role="img" aria-label="循经识穴"></div>
       <div class="brand-text">
-        <h1>经穴图志</h1>
+        <h1>循经识穴</h1>
         <p><span class="dot-live"></span> 经络穴位 · 真实 3D 解剖图谱 · WHO 标准坐标 · 361 经穴 + 奇穴</p>
       </div>
     </div>
@@ -554,10 +566,10 @@
 <div class="shell-view" id="shell-view" hidden>
   <header class="shell-head">
     <div class="shell-title">
-      <div class="brand-seal sm" role="img" aria-label="经穴图志"></div>
+      <div class="brand-seal sm" role="img" aria-label="循经识穴"></div>
       <div>
         <h1 id="shell-h1">今日</h1>
-        <p id="shell-sub">经穴图志 · 养生与学习</p>
+        <p id="shell-sub">循经识穴 · 养生与学习</p>
       </div>
     </div>
     <div class="shell-head-actions">
@@ -599,8 +611,8 @@
 <!-- 首次启动隐私同意：同意前不初始化 3D、不申请通知权限 -->
 <div id="privacy-consent" class="consent-mask" hidden>
   <div class="consent-card" role="dialog" aria-modal="true" aria-labelledby="consent-title">
-    <div class="consent-seal" role="img" aria-label="经穴图志"></div>
-    <h2 id="consent-title">欢迎使用「经穴图志」</h2>
+    <div class="consent-seal" role="img" aria-label="循经识穴"></div>
+    <h2 id="consent-title">欢迎使用「循经识穴」</h2>
     <p>使用前请阅读<a href="privacy.html" data-act="privacy">《隐私政策》</a>。我们不会收集或上传你的个人信息，学习进度只保存在本机。</p>
     <p class="consent-note">通知权限只会在你主动开启提醒时申请，首次启动不会弹出。</p>
     <div class="consent-actions">

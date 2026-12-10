@@ -14,7 +14,7 @@
   const C = window.COURSE;
   const DY = window.DAOYIN;
   /* 版本号：与 app/android/app/build.gradle 的 versionName 同步，发版时两处一起改 */
-  const APP_VERSION = '1.3';
+  const APP_VERSION = '1.4';
 
   const KEY = 'xwb.app.v1';
   const CONSENT_KEY = 'xwb_privacy_consent_v1';
@@ -22,11 +22,13 @@
 
   /* ---------------- 设置与进度 ---------------- */
   const DEFAULTS = {
+    theme: 'auto',
     notify: { enabled: true, shichen: true, term: true, study: true, silent: false, studyHour: 20 },
     hours: { 5: true, 7: true, 9: true, 11: true, 13: true, 15: true, 17: true, 19: true, 21: true },
     progress: { done: {}, quiz: {}, wrong: {}, streak: 0, lastDay: '' }
   };
   const S = {
+    theme: DEFAULTS.theme,
     notify: Object.assign({}, DEFAULTS.notify),
     hours: Object.assign({}, DEFAULTS.hours),
     progress: JSON.parse(JSON.stringify(DEFAULTS.progress))
@@ -35,6 +37,7 @@
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw);
+      if (s.theme) S.theme = s.theme;
       if (s.notify) Object.assign(S.notify, s.notify);
       if (s.hours) Object.assign(S.hours, s.hours);
       if (s.progress) Object.assign(S.progress, s.progress);
@@ -43,6 +46,34 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 隐私模式下忽略 */ }
   }
+
+  /* ---------------- 外观主题 ----------------
+     auto：跟随系统；light / dark：手动锁定。
+     3D 视口在浅色主题下仍保持深色（见 css 的 [data-theme=light] .stage）。 */
+  const THEME_MEDIA = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  function resolveTheme(mode) {
+    if (mode === 'light') return 'light';
+    if (mode === 'dark') return 'dark';
+    return THEME_MEDIA && THEME_MEDIA.matches ? 'light' : 'dark';
+  }
+  function applyTheme(mode) {
+    const m = mode || S.theme || 'auto';
+    const resolved = resolveTheme(m);
+    document.documentElement.dataset.theme = resolved;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', resolved === 'light' ? '#f7f2e7' : '#050a12');
+    if (isNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.StatusBar) {
+      try {
+        window.Capacitor.Plugins.StatusBar.setStyle({ style: resolved === 'light' ? 'LIGHT' : 'DARK' });
+      } catch (e) { /* 插件缺失时忽略 */ }
+    }
+  }
+  if (THEME_MEDIA && THEME_MEDIA.addEventListener) {
+    THEME_MEDIA.addEventListener('change', () => {
+      if ((S.theme || 'auto') === 'auto') applyTheme('auto');
+    });
+  }
+  applyTheme(S.theme);
 
   function dayKey(d) {
     const x = d || new Date();
@@ -885,7 +916,13 @@
     const sw = (on, act) => `<button class="switch ${on ? 'on' : ''}" data-act="${act}" aria-pressed="${on}"><i></i></button>`;
     const hourChips = A.REMIND_HOURS.map(h =>
       `<button class="hour-chip ${S.hours[h] ? 'on' : ''}" data-hour="${h}">${pad(h)}:00</button>`).join('');
+    const themeOpt = (m, label) =>
+      `<button class="theme-opt ${(S.theme || 'auto') === m ? 'on' : ''}" data-act="theme" data-mode="${m}" aria-pressed="${(S.theme || 'auto') === m}">${label}</button>`;
     $('pane-settings').innerHTML = `
+      <div class="set-group">
+        <h3>外观</h3>
+        ${row('主题', '浅色为宣纸底，深色为墨夜；3D 视口始终深色，保证穴位与解剖结构的对比', `<div class="theme-seg">${themeOpt('auto', '跟随系统')}${themeOpt('light', '浅色')}${themeOpt('dark', '深色')}</div>`)}
+      </div>
       <div class="set-group">
         <h3>提醒</h3>
         ${row('通知总开关', native ? '关闭后不再发送任何提醒' : '网页版仅在页面打开时提醒，安装 App 才能关屏提醒', sw(S.notify.enabled, 'toggle-notify'))}
@@ -904,7 +941,7 @@
         ${row('精确提醒', 'Android 12+ 需单独允许「闹钟和提醒」，否则锁屏会延迟', `<span id="exact-state">检测中…</span><button class="btn" id="exact-btn" data-act="exact">去开启</button>`)}
         ${row('已排程', '系统里当前登记的提醒条数；改设置或升级后可重建', `<span id="pending-state">检测中…</span><button class="btn" data-act="resched">重建</button>`)}
         ${row('立即测试', '发一条测试通知，确认能收到', `<button class="btn" data-act="test">发送</button>`)}
-        <p class="pane-note">小米 / MIUI 等系统会限制后台自启动：请到「设置 → 应用管理 → 经络穴位 → 省电策略」改为无限制，并允许通知。</p>
+        <p class="pane-note">小米 / MIUI 等系统会限制后台自启动：请到「设置 → 应用管理 → 循经识穴 → 省电策略」改为无限制，并允许通知。</p>
       </div>
       <div class="set-group">
         <h3>学习数据</h3>
@@ -912,7 +949,7 @@
       </div>
       <div class="set-group">
         <h3>关于与来源</h3>
-        ${row('版本', `${APP_VERSION} · 人体经络穴位 3D 图谱`)}
+        ${row('版本', `${APP_VERSION} · 循经识穴 · 经络穴位 3D 图谱`)}
         ${row('数据与模型', '坐标 Acu361（CC BY-SA 4.0）；人体与解剖分层 Z-Anatomy / BodyParts3D（CC BY-SA）；Three.js（MIT）')}
         ${row('标准参照', 'GB/T 12346-2021 经穴名称与定位；WHO 标准针灸穴位定位（2008）')}
         ${row('食疗内容', '食养原则据《中国居民膳食指南（2022）》；食药物质范围据国家卫健委目录及 2023 年第 9 号公告；食谱为家常做法')}
@@ -1004,7 +1041,7 @@ SOFTWARE.</pre>
 
   /* ---------------- 覆盖层开关 ---------------- */
   const TITLES = {
-    home: ['今日', '经络穴位 · 养生与学习'],
+    home: ['今日', '循经识穴 · 养生与学习'],
     course: ['学习课程', '每日一课 · 闯关小测'],
     settings: ['设置', '提醒与数据']
   };
@@ -1288,6 +1325,13 @@ SOFTWARE.</pre>
         S.progress.done[todayKey()] = currentLesson.id;
         bumpStreak();
         save(); pageToast('已记录', '今日一课已完成'); return;
+      case 'theme': {
+        S.theme = el.dataset.mode || 'auto';
+        save();
+        applyTheme(S.theme);
+        renderSettings();
+        return;
+      }
       case 'toggle-notify': case 'toggle-shichen': case 'toggle-term': case 'toggle-study': case 'toggle-silent': {
         const map = { 'toggle-notify': 'enabled', 'toggle-shichen': 'shichen', 'toggle-term': 'term', 'toggle-study': 'study', 'toggle-silent': 'silent' };
         const key = map[act];
@@ -1339,7 +1383,7 @@ SOFTWARE.</pre>
       case 'test': {
         const ok = await Notify.ensurePermission();
         if (!ok) return pageToast('没有通知权限', '请先允许通知');
-        await Notify.now('经络穴位 · 测试提醒', `${A.shichenAt(new Date().getHours(), W).name}：这是一条测试提醒`, 'shichen');
+        await Notify.now('循经识穴 · 测试提醒', `${A.shichenAt(new Date().getHours(), W).name}：这是一条测试提醒`, 'shichen');
         if (isNative()) pageToast('已发送', '1–2 秒后应出现在通知栏');
         return;
       }

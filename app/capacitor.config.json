@@ -1,6 +1,6 @@
 {
   "appId": "com.xueweibiao.atlas",
-  "appName": "经穴图志",
+  "appName": "循经识穴",
   "webDir": "www",
   "android": {
     "allowMixedContent": false,

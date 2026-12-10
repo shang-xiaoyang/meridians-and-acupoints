@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""生成「经穴图志」品牌图标：应用图标、印章、启动图、Android 各密度资源。
+"""生成「循经识穴」品牌图标：应用图标、印章、启动图、Android 各密度资源。
 
 用法：python tools/make-brand-assets.py
 字体：优先 Noto Serif SC（SIL OFL 1.1），Windows 常见路径；只用其字形，不随包分发字体文件。
+
+设计：宣纸底 + 墨色人形剪影 + 朱红任脉 + 三枚穴位点（中枚金色）。
+图标满版、无深色边框，避免启动器遮罩后被看成「黑边」。
 """
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import math
@@ -24,7 +27,12 @@ INK_EDGE = (5, 11, 18)
 RED_TOP = (176, 52, 42)
 RED_BOT = (136, 34, 28)
 IVORY = (246, 235, 215)
-TEAL = (94, 224, 192)
+PAPER_C = (252, 246, 232)
+PAPER_E = (232, 219, 194)
+FIGURE_INK = (86, 70, 52)
+MERIDIAN = (161, 49, 39)
+NODE_DARK = (124, 32, 25)
+NODE_GOLD = (178, 124, 50)
 SS = 4  # supersampling
 
 
@@ -61,7 +69,19 @@ def radial_bg(w, h):
     return small.resize((w, h), Image.LANCZOS)
 
 
-def seal_layer(size, glyph_ratio=0.60, radius_ratio=0.20, pad_ratio=0.045):
+def paper_bg(size):
+    small = Image.new('RGB', (96, 96))
+    px = small.load()
+    cx = cy = 47.5
+    maxd = math.hypot(cx, cy)
+    for y in range(96):
+        for x in range(96):
+            t = min(1.0, math.hypot(x - cx, y - cy) / maxd) ** 1.05
+            px[x, y] = tuple(int(PAPER_C[i] + (PAPER_E[i] - PAPER_C[i]) * t) for i in range(3))
+    return small.resize((size, size), Image.LANCZOS)
+
+
+def seal_layer(size, glyph_ratio=0.60, radius_ratio=0.20, pad_ratio=0.045, char='循'):
     w = size * SS
     img = Image.new('RGBA', (w, w), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -82,30 +102,61 @@ def seal_layer(size, glyph_ratio=0.60, radius_ratio=0.20, pad_ratio=0.045):
                         radius=max(2, r - inset), outline=IVORY + (74,),
                         width=max(2, int(w * 0.0045)))
     f = font(int(w * glyph_ratio))
-    txt = '经'
-    bbox = d.textbbox((0, 0), txt, font=f)
+    bbox = d.textbbox((0, 0), char, font=f)
     gw, gh = bbox[2] - bbox[0], bbox[3] - bbox[1]
     d.text(((w - gw) / 2 - bbox[0], (w - gh) / 2 - bbox[1] - int(w * 0.004)),
-           txt, font=f, fill=IVORY + (255,))
+           char, font=f, fill=IVORY + (255,))
     return img.resize((size, size), Image.LANCZOS)
 
 
-def app_icon(size, seal_ratio=0.64, round_mask=False):
+def figure_body(w):
+    """正面人形剪影：头、颈、肩、躯干、自然下垂的双臂、双腿。"""
+    u = w / 100.0
+    m = Image.new('L', (w, w), 0)
+    d = ImageDraw.Draw(m)
+    d.ellipse([41.4 * u, 11.8 * u, 58.6 * u, 28.6 * u], fill=255)
+    d.rectangle([46 * u, 26.6 * u, 54 * u, 33.4 * u], fill=255)
+    d.ellipse([33.6 * u, 30.8 * u, 66.4 * u, 45.4 * u], fill=255)
+    d.polygon([(36.8 * u, 37.4 * u), (63.2 * u, 37.4 * u), (60.6 * u, 61 * u), (39.4 * u, 61 * u)], fill=255)
+    for s in (-1, 1):
+        d.line([(50 * u + s * 14.8 * u, 35.4 * u), (50 * u + s * 18.6 * u, 49 * u),
+                (50 * u + s * 20 * u, 63.5 * u)], fill=255, width=int(5.9 * u), joint='curve')
+        d.ellipse([50 * u + s * 20 * u - 2.95 * u, 60.5 * u, 50 * u + s * 20 * u + 2.95 * u, 66.5 * u], fill=255)
+    for s in (-1, 1):
+        d.polygon([(50 * u + s * 1.1 * u, 58 * u), (50 * u + s * 10.7 * u, 58 * u),
+                   (50 * u + s * 9.7 * u, 88.5 * u), (50 * u + s * 3 * u, 88.5 * u)], fill=255)
+    return m.filter(ImageFilter.GaussianBlur(w * 0.0028))
+
+
+def figure_icon(size, round_mask=False):
     w = size * SS
-    bg = radial_bg(w, w).convert('RGBA')
-    # 暖色微光
-    glow = Image.new('RGBA', (w, w), (0, 0, 0, 0))
-    gr = int(w * 0.36)
-    ImageDraw.Draw(glow).ellipse([w / 2 - gr, w / 2 - gr, w / 2 + gr, w / 2 + gr],
-                                 fill=(150, 45, 35, 46))
-    bg.alpha_composite(glow.filter(ImageFilter.GaussianBlur(w * 0.05)))
-    seal = seal_layer(int(w * seal_ratio))
-    bg.alpha_composite(seal, (int((w - seal.width) / 2), int((w - seal.height) / 2)))
-    out = bg.resize((size, size), Image.LANCZOS)
+    img = paper_bg(w).convert('RGBA')
+    body = Image.new('RGBA', (w, w), FIGURE_INK + (0,))
+    body.putalpha(figure_body(w).point(lambda v: int(v * 0.22)))
+    img.alpha_composite(body)
+    d = ImageDraw.Draw(img)
+    u = w / 100.0
+    # 任脉：一条略弯的中线
+    d.line([(50 * u, 34 * u), (50.6 * u, 43 * u), (49.4 * u, 52 * u), (50.6 * u, 61 * u), (50 * u, 70 * u)],
+           fill=MERIDIAN + (255,), width=max(3, int(w * 0.016)), joint='curve')
+    for i, (x, y) in enumerate([(50 * u, 38.5 * u), (50 * u, 49.5 * u), (50 * u, 61 * u)]):
+        r = 0.026 * w
+        d.ellipse([x - r * 1.7, y - r * 1.7, x + r * 1.7, y + r * 1.7], fill=PAPER_C + (255,))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(NODE_GOLD if i == 1 else NODE_DARK) + (255,))
+    out = img.resize((size, size), Image.LANCZOS)
     if round_mask:
         mask = Image.new('L', (size * SS, size * SS), 0)
         ImageDraw.Draw(mask).ellipse([0, 0, size * SS - 1, size * SS - 1], fill=255)
         out.putalpha(mask.resize((size, size), Image.LANCZOS))
+    return out
+
+
+def rounded(img, radius_ratio=0.22):
+    w, h = img.size
+    mask = Image.new('L', (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=int(w * radius_ratio), fill=255)
+    out = img.copy()
+    out.putalpha(mask)
     return out
 
 
@@ -119,32 +170,39 @@ def draw_spaced(d, center_x, top, text, f, fill, spacing):
 
 
 def splash_image(w, h):
+    """深色底 + 宣纸图标卡：避免夜间启动闪白，也和图标同一套语言。"""
     img = radial_bg(w, h).convert('RGBA')
-    d = ImageDraw.Draw(img)
     md = min(w, h)
-    seal_sz = int(md * (0.27 if w > h else 0.22))
-    seal = seal_layer(seal_sz)
-    sx = (w - seal_sz) // 2
-    sy = int(h * 0.40 - seal_sz / 2)
-    img.alpha_composite(seal, (sx, sy))
-    name_f = font(int(md * (0.072 if w > h else 0.062)))
-    draw_spaced(d, w / 2, sy + seal_sz + md * 0.055, '经穴图志', name_f, IVORY + (235,), md * 0.012)
+    tile = int(md * (0.30 if w > h else 0.26))
+    icon = rounded(figure_icon(tile), 0.24)
+    sx = (w - tile) // 2
+    sy = int(h * 0.40 - tile / 2)
+    shadow = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        [sx + md * 0.01, sy + md * 0.02, sx + tile + md * 0.01, sy + tile + md * 0.025],
+        radius=int(tile * 0.24), fill=(0, 0, 0, 120))
+    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(md * 0.02)))
+    img.alpha_composite(icon, (sx, sy))
+    d = ImageDraw.Draw(img)
+    name_f = font(int(md * (0.074 if w > h else 0.064)))
+    draw_spaced(d, w / 2, sy + tile + md * 0.058, '循经识穴', name_f, IVORY + (238,), md * 0.014)
     sub_f = font(int(md * 0.026), weight=500)
     sub = '经络穴位 · 3D 解剖图谱'
     sub_w = d.textlength(sub, font=sub_f)
-    d.text(((w - sub_w) / 2, sy + seal_sz + md * 0.055 + name_f.size * 1.55),
-           sub, font=sub_f, fill=(180, 200, 215, 190))
+    d.text(((w - sub_w) / 2, sy + tile + md * 0.058 + name_f.size * 1.55),
+           sub, font=sub_f, fill=(176, 196, 212, 200))
     return img.convert('RGB')
 
 
 def lockup():
     w, h = 1440, 460
     img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    seal = seal_layer(300)
-    img.alpha_composite(seal, (40, (h - 300) // 2))
+    tile = 300
+    icon = rounded(figure_icon(tile), 0.22)
+    img.alpha_composite(icon, (40, (h - tile) // 2))
     d = ImageDraw.Draw(img)
     f1 = font(112)
-    d.text((400, 104), '经穴图志', font=f1, fill=IVORY + (255,))
+    d.text((400, 104), '循经识穴', font=f1, fill=IVORY + (255,))
     f2 = font(34, weight=500)
     d.text((406, 250), '经络穴位 · 真实 3D 解剖图谱', font=f2, fill=(160, 190, 210, 230))
     f3 = font(26, weight=500)
@@ -160,11 +218,11 @@ def save(img, path):
 
 def main():
     os.makedirs(BRAND, exist_ok=True)
-    # 品牌资产
-    save(app_icon(1024), os.path.join(BRAND, 'app-icon-1024.png'))
-    save(app_icon(512), os.path.join(BRAND, 'app-icon-512.png'))
-    save(app_icon(180), os.path.join(BRAND, 'apple-touch-180.png'))
-    save(app_icon(64), os.path.join(BRAND, 'favicon-64.png'))
+    # 品牌资产（商店/网页用：不透明纸底）
+    save(figure_icon(1024), os.path.join(BRAND, 'app-icon-1024.png'))
+    save(figure_icon(512), os.path.join(BRAND, 'app-icon-512.png'))
+    save(figure_icon(180), os.path.join(BRAND, 'apple-touch-180.png'))
+    save(figure_icon(64), os.path.join(BRAND, 'favicon-64.png'))
     save(seal_layer(512), os.path.join(BRAND, 'seal-512.png'))
     save(seal_layer(256), os.path.join(BRAND, 'seal-256.png'))
     save(lockup(), os.path.join(BRAND, 'lockup.png'))
@@ -172,14 +230,13 @@ def main():
     # Android 传统图标 + 圆形图标
     legacy = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
     for dpi, sz in legacy.items():
-        save(app_icon(sz, seal_ratio=0.72), os.path.join(RES, 'mipmap-' + dpi, 'ic_launcher.png'))
-        save(app_icon(sz, seal_ratio=0.66, round_mask=True), os.path.join(RES, 'mipmap-' + dpi, 'ic_launcher_round.png'))
-    # 自适应图标前景：把深色底也画进前景，避免部分 ROM 忽略 background 层显示白底
+        save(figure_icon(sz), os.path.join(RES, 'mipmap-' + dpi, 'ic_launcher.png'))
+        save(figure_icon(sz, round_mask=True), os.path.join(RES, 'mipmap-' + dpi, 'ic_launcher_round.png'))
+    # 自适应图标：前景直接用满版纸底图，背景层同色纸底（避免部分 ROM 忽略背景层时露出白底/黑框）
     fg = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}
     for dpi, sz in fg.items():
-        save(app_icon(sz, seal_ratio=0.58), os.path.join(RES, 'mipmap-' + dpi, 'ic_launcher_foreground.png'))
-        # 背景层兜底（部分启动器会用它，保留整张深色位图）
-        save(radial_bg(sz, sz), os.path.join(RES, 'mipmap-' + dpi, 'ic_launcher_bg.png'))
+        save(figure_icon(sz), os.path.join(RES, 'mipmap-' + dpi, 'ic_launcher_foreground.png'))
+        save(paper_bg(sz), os.path.join(RES, 'mipmap-' + dpi, 'ic_launcher_bg.png'))
 
     # 启动图：保持既有尺寸
     splashes = {
@@ -200,7 +257,7 @@ def main():
 
     # 商店素材
     store = os.path.join(ROOT, 'dist', 'store')
-    save(app_icon(512), os.path.join(store, 'icon-512.png'))
+    save(figure_icon(512), os.path.join(store, 'icon-512.png'))
     print('done')
 
 

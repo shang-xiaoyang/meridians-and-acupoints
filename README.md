@@ -1,4 +1,4 @@
-# 经穴图志 · 经络穴位 3D 图谱
+# 循经识穴 · 经络穴位 3D 图谱
 
 > 在线地址（腾讯云 CloudBase，国内直连）：https://combative-raccoon-d4di0z66b3fa1e-1321611930.tcloudbaseapp.com/
 >
@@ -52,6 +52,7 @@
 | 每日一课 | 14 课循环（十二正经 + 任督），每课循行要点、5 个代表穴（点穴跳 3D）、常用配伍；5 道闯关题，答对 4 题通关 |
 | 学习进度 | `localStorage` 记录已学 / 通关 / 连续天数 / 错题；做题时选项随机排序 |
 | 设置 | 通知总开关，时辰 / 节气 / 学习三类提醒独立开关，9 个提醒时段任选，静音选项，权限状态、测试通知、重建排程、清除学习数据 |
+| 外观主题 | 设置页「外观」三档：跟随系统（默认）/ 浅色 / 深色，即时生效并记住选择；浅色为宣纸底色，深色为墨蓝底色，3D 视口固定深色以保证模型与穴位点的对比 |
 
 **提醒规则**：时辰提醒在 05 / 07 / 09 / 11 / 13 / 15 / 17 / 19 / 21 点整（夜间 21:00–05:00 静默），正文带当令经脉提示和当前时辰的导引动作名；节气提醒在每个节气当天 08:00；学习提醒每天 20:30。网页版只在页面打开时提醒，安卓 APP 用系统定时，关掉页面 / 息屏也能收到。
 
@@ -99,7 +100,7 @@ node tools/build-apk.js release   # 签名 release 版 → dist/meridians-acupoi
 
 签名密钥与口令**不进仓库**（`.gitignore` 已排除 `*.jks`、`*.keystore`、`keystore.properties`）：把 keystore 放到 `app/android/xueweibiao-release.jks`，在 `app/android/keystore.properties` 里写 `storeFile / keyAlias / storePassword / keyPassword`，或直接设置环境变量 `XWB_KS_PASS`。签名文件请离线备份，换密钥后旧安装无法覆盖升级。
 
-版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`（当前 4 / 1.3），商店升级要求 `versionCode` 递增；产物名固定为 `meridians-acupoints.apk`，不随版本变化。
+版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`（当前 5 / 1.4），商店升级要求 `versionCode` 递增；产物名固定为 `meridians-acupoints.apk`，不随版本变化。
 
 流程：`app/sync-web.js` 把根目录的 `index.html / css / js / data` 复制到 `app/www` → `cap sync android`（同时注册原生插件）→ Gradle `assembleDebug` / `assembleRelease` → release 版再 zipalign + apksigner。
 
@@ -115,7 +116,7 @@ node tools/build-apk.js release   # 签名 release 版 → dist/meridians-acupoi
 
 `app/android/gradle.properties` 默认直连 Maven；如本机需要代理，取消其中 `systemProp.*.proxyHost/Port` 四行的注释并改成实际端口。构建脚本会自动查找 `.tools/jdk-17*`、`.tools/android-sdk` 和 `.tools/gradle-8.2.1`，Windows / Linux 均可直接运行。
 
-APK 信息：包名 `com.xueweibiao.atlas`，应用名「经穴图志」，minSdk 22（Android 5.1+），targetSdk 34。
+APK 信息：包名 `com.xueweibiao.atlas`，应用名「循经识穴」，minSdk 22（Android 5.1+），targetSdk 34。
 
 ### Linux 桌面版（deb）
 
@@ -126,7 +127,7 @@ bash tools/build-deb.sh
 # → dist/meridians-acupoints_1.2_amd64.deb（约 109 MB，安装后约 407 MB）
 
 sudo dpkg -i dist/meridians-acupoints_1.2_amd64.deb
-# 应用菜单「经穴图志」，或终端 meridians-acupoints
+# 应用菜单「循经识穴」，或终端 meridians-acupoints
 ```
 
 打包内容：
