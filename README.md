@@ -156,7 +156,7 @@ sudo dpkg -i dist/meridians-acupoints_1.2_amd64.deb
 
 ### 上架应用商店（安卓）
 
-`dist/meridians-acupoints-v1.9.apk` 是已签名 release 包（30,825,221 字节，SHA-256 `b246cf1a…0aeb`），可作为各商店的安装包；上架前还要准备：
+`dist/meridians-acupoints-v1.9.apk` 是已签名 release 包（30,849,797 字节，SHA-256 `b637b91e…548d`），可作为各商店的安装包；上架前还要准备：
 
 1. **主体与备案**
    - 注册开发者账号：华为、小米、OPPO、vivo、荣耀、应用宝（腾讯）等；企业主体可选的类目和推广位通常更多。

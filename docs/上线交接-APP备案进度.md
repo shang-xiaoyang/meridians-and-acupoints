@@ -74,7 +74,7 @@ fe48f2a394a868af04905c32bfbc7570
 
 **证书其他指纹**：SHA-1 `71bc6af67d5414c7e6980805b627a73087f78151`，SHA-256 `6ad887803f7e397ef257973e4e3b2cd393c93f76bc3fb1a08ee3f8d27c3ea2e3`，DN `CN=XueweiBiao Atlas, OU=Personal, O=XueweiBiao, L=Shanghai, ST=Shanghai, C=CN`。
 
-**APK**：`dist/meridians-acupoints-v1.9.apk`，30,825,221 字节，SHA-256 `b246cf1a0706e0f38a2746389a2c6c332063a2152c1d587689f826eb8bc60aeb`，versionCode 10 / versionName 1.9。
+**APK**：`dist/meridians-acupoints-v1.9.apk`，30,849,797 字节，SHA-256 `b637b91eabe2de3e1505ddd78228431027c840399553ed1f27821c35673e548d`，versionCode 13 / versionName 1.9。
 **警告**：`dist/meridians-acupoints.apk` 是旧 v1.8，**不要上传**。
 
 ---
@@ -160,7 +160,7 @@ fe48f2a394a868af04905c32bfbc7570
 
 - `dist/meridians-acupoints-v1.9.1-test.apk`：versionCode 11 / versionName 1.9.1-test，SHA-256 `668d611542a3f589a620cbf77710bb96b7e540fc883dc4a4bf8ddb7ba14a6a46`
 - 已覆盖安装到小米 11（同包名同签名，保留数据）；送审 v1.9 文件未被覆盖
-- 当前 `dist/meridians-acupoints-v1.9.apk`：SHA-256 `2f77fc048931937879cf6fb1660619efd42de1945fd122ecad714d66db748787`，大小 30,849,797；**与早期文档 `b246cf1a...` 不一致**，说明 18:38 重出过，商店提交前确认用哪个
+- 当前 `dist/meridians-acupoints-v1.9.apk`：SHA-256 `b637b91eabe2de3e1505ddd78228431027c840399553ed1f27821c35673e548d`，大小 30,849,797，versionCode 13（2026-12-13 19:27 修「肾经腹股沟断线」后重出：205 个埋进皮肤的经线点重抬到 +1.2mm，内置 meridians.json 与线上一致）。
 
 ## 9. 关键文件位置
 
