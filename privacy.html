@@ -131,7 +131,7 @@
 
   <div class="card">
     <h2>一、适用范围</h2>
-    <p>本政策适用于「循经识穴」（Android 包名 <code>com.xueweibiao.atlas</code>，以下简称“本应用”）。本应用是一款中医经络穴位学习与参考工具，提供 3D 人体、穴位定位、经脉循行、课程与养生提醒等功能。</p>
+    <p>本政策适用于「循经识穴」（Android / iOS 包名 <code>com.xueweibiao.atlas</code>，以下简称“本应用”）。本应用是一款中医经络穴位学习与参考工具，提供 3D 人体、穴位定位、经脉循行、课程与养生提醒等功能。</p>
     <p>开发者：<span class="todo">XueweiBiao（个人开发者）</span></p>
     <p>联系渠道：应用商店详情页的「开发者联系」入口；我们会在收到反馈后尽快回复。</p>
   </div>
@@ -142,7 +142,7 @@
     <ul>
       <li>没有账号系统，不需要手机号、微信、邮箱或身份证。</li>
       <li>没有广告、统计、推送、崩溃上报等第三方 SDK。</li>
-      <li>不会读取通讯录、位置、相机、麦克风、照片、设备标识（IMEI / OAID / Android ID / MAC）等信息。</li>
+      <li>不会读取通讯录、位置、相机、麦克风、照片、设备标识（IMEI / OAID / Android ID / MAC / IDFA / IDFV）等信息。</li>
       <li>应用内的 3D 模型、穴位数据、课程内容全部随安装包提供，不需要联网获取。</li>
     </ul>
   </div>
@@ -173,6 +173,7 @@
         <td>系统级权限，应用本身不发起数据上传。</td>
       </tr>
     </table>
+    <p class="muted">iOS 端不申请上述 Android 专用权限：本地通知由系统「通知」权限统一管理，不需要开机自启、唤醒锁或精确闹钟授权；同样只在你主动开启提醒后才排程。</p>
   </div>
 
   <div class="card">
@@ -184,14 +185,14 @@
       <li>本地诊断日志（最近的操作与报错，最多 80 条），仅用于你主动复制反馈问题。</li>
     </ul>
     <p>上述内容保存在应用私有目录的 <code>localStorage</code> 中，<b>不会自动上传</b>。你可以在「设置 → 学习数据 → 清除」中删除学习进度；卸载应用会删除全部本地数据。</p>
-    <p class="muted">提示：Android 系统备份功能可能由操作系统将应用数据纳入本机/云备份，这由系统设置控制，不属于本应用的上传行为。若你不需要，可在系统备份设置中关闭本应用备份。</p>
+    <p class="muted">提示：Android 系统备份功能可能由操作系统将应用数据纳入本机/云备份，这由系统设置控制，不属于本应用的上传行为。若你不需要，可在系统备份设置中关闭本应用备份。iOS 的 iCloud 设备备份同理。</p>
   </div>
 
   <div class="card">
     <h2>五、第三方组件与内容许可</h2>
     <p>本应用使用了以下开源组件，它们不收集个人信息：</p>
     <ul>
-      <li>Capacitor（MIT）：Android 应用运行壳；</li>
+      <li>Capacitor（MIT）：Android / iOS 应用运行壳；</li>
       <li>three.js r128（MIT）：3D 渲染；</li>
       <li>Capacitor Local Notifications（MIT）：本地定时提醒。</li>
     </ul>

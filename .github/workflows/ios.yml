@@ -1,0 +1,128 @@
+# iOS 构建：Windows 上无法编译 .ipa，这里借 GitHub 的 macOS 跑 Xcode。
+# 前置：仓库需要镜像到 GitHub（当前 origin 是 Gitee）；私有仓库的 macOS 分钟数按 10 倍计费。
+# 产物：未签名 .ipa（不能直接安装，需签名）+ 手动运行时附带模拟器截图。
+name: iOS 构建
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'privacy.html'
+      - 'js/**'
+      - 'css/**'
+      - 'data/**'
+      - 'assets/**'
+      - 'app/ios/**'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - 'app/sync-web.js'
+      - 'app/capacitor.config.json'
+      - '.github/workflows/ios.yml'
+
+jobs:
+  build-ipa:
+    name: 未签名 IPA
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: 安装依赖
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: 同步网页资源到 app/www
+        run: node app/sync-web.js
+
+      - name: 同步 Capacitor iOS 工程
+        working-directory: app
+        run: npx cap sync ios
+
+      - name: CocoaPods
+        working-directory: app/ios/App
+        run: pod install --repo-update
+
+      - name: 编译未签名包
+        working-directory: app/ios/App
+        run: |
+          set -euxo pipefail
+          xcodebuild -version
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -derivedDataPath build/dd -archivePath build/App.xcarchive \
+            archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          mkdir -p build/Payload
+          cp -R build/App.xcarchive/Products/Applications/App.app build/Payload/
+          cd build && zip -qry xueweibiao-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xueweibiao-unsigned-ipa
+          path: app/ios/App/build/xueweibiao-unsigned.ipa
+          if-no-files-found: error
+
+  simulator:
+    name: 模拟器运行 + 截图
+    # 只在手动触发时跑，省 macOS 分钟数；没有 iPhone 时这是唯一能"看到应用跑起来"的方式
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: 安装依赖
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: 同步网页资源到 app/www
+        run: node app/sync-web.js
+
+      - name: 同步 Capacitor iOS 工程
+        working-directory: app
+        run: npx cap sync ios
+
+      - name: CocoaPods
+        working-directory: app/ios/App
+        run: pod install --repo-update
+
+      - name: 编译模拟器版本
+        working-directory: app/ios/App
+        run: |
+          set -euxo pipefail
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug \
+            -sdk iphonesimulator -derivedDataPath build/sim \
+            -destination 'generic/platform=iOS Simulator' \
+            build CODE_SIGNING_ALLOWED=NO
+
+      - name: 启动模拟器并截图
+        working-directory: app/ios/App
+        run: |
+          set -euxo pipefail
+          DEVICE=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')
+          echo "使用模拟器: $DEVICE"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$DEVICE" com.xueweibiao.atlas
+          sleep 20
+          xcrun simctl io "$DEVICE" screenshot screenshot-1.png
+          xcrun simctl terminate "$DEVICE" com.xueweibiao.atlas || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-screenshot
+          path: app/ios/App/screenshot-1.png
+          if-no-files-found: error

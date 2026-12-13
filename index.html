@@ -21,6 +21,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="assets/brand/favicon-64.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/apple-touch-180.png" />
 <link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/reflex.css" />
 </head>
 <body>
 
@@ -137,6 +138,7 @@
       </div>
 
       <div class="tool-group" id="region-group">
+        <button class="tool rf-entry-bar" id="btn-reflex-bar" type="button" title="足底反射区：五脏六腑的足底示意区（传统养生参考）">足底</button>
         <button class="tool" data-region="head">头面</button>
         <button class="tool" data-region="chest">胸腹</button>
         <button class="tool" data-region="back">腰背</button>
@@ -174,12 +176,15 @@
         <button class="tool" data-layer="organ" type="button" aria-pressed="false" title="脏腑：首次点击加载约 7 MB，再点隐藏">脏腑</button>
         <button class="tool" data-layer="points" type="button" aria-pressed="true" title="穴位：显示 / 隐藏全部穴位">穴位</button>
         <button class="tool" id="btn-xray" type="button" aria-pressed="false" title="透视：皮肤变淡，穴位穿透显示，可看到手臂内侧等被遮挡的穴位">透视</button>
+        <div class="layer-sep" aria-hidden="true"></div>
+        <button class="tool" id="btn-reflex" type="button" title="足底反射区：五脏六腑的足底示意区（传统养生参考，非经穴标准）">足底</button>
       </div>
       <button class="tool immersive-btn" id="btn-immersive" title="全屏查看人体" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
         <span class="imm-label">全屏</span>
       </button>
       <div class="hint" id="hint">左键拖动旋转 · 滚轮缩放 · 右键平移 · 点击穴位查看详情</div>
+      <div class="sole-note" id="sole-note" hidden>足底反射区示意 · 圆点=小区域 · 金环=涌泉 KI1（GB/T 12346-2021）· 非经穴标准</div>
       <div class="locate-toast" id="locate-toast" hidden></div>
 
       <div class="layer-legend" id="organ-legend" hidden>
@@ -622,6 +627,18 @@
   </div>
 </div>
 
+<!-- 足底反射区（传统养生参考，独立于 361 经穴） -->
+<div class="wx-modal rf-modal" id="reflex-modal" hidden>
+  <div class="wx-card rf-card" role="dialog" aria-modal="true" aria-label="足底反射区">
+    <div class="kn-bar">
+      <button class="kn-back" id="rf-back" type="button" title="返回 3D 图谱">‹ 图谱</button>
+      <div class="kn-path"><span>养生</span><i>›</i><b>足底</b><i>›</i><em class="kn-current">反射区</em></div>
+      <button class="kn-back" id="rf-close" type="button" title="关闭">✕</button>
+    </div>
+    <div class="rf-body" id="rf-body"></div>
+  </div>
+</div>
+
 <!-- 应用内隐私政策（iframe 打开，避免整页跳转丢失原生安全区变量） -->
 <div id="privacy-modal" class="privacy-modal" hidden>
   <div class="privacy-modal-head">
@@ -659,6 +676,8 @@
 <script src="js/data/points-4.js"></script>
 <!-- 3D 应用 -->
 <script src="js/app3d.js"></script>
+<!-- 足底反射区（传统养生参考，独立于经穴数据） -->
+<script src="js/reflex.js"></script>
 <!-- 首页 / 课程 / 设置 / 定时提醒 -->
 <script src="js/app-shell.js"></script>
 </body>

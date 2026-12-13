@@ -2,15 +2,18 @@
   "name": "xueweibiao-app",
   "version": "1.0.0",
   "private": true,
-  "description": "人体经络穴位 3D 图谱 Android 壳",
+  "description": "人体经络穴位 3D 图谱 Android / iOS 壳",
   "scripts": {
     "sync": "cap sync android",
-    "open": "cap open android"
+    "sync:ios": "cap sync ios",
+    "open": "cap open android",
+    "open:ios": "cap open ios"
   },
   "dependencies": {
     "@capacitor/android": "6.2.0",
     "@capacitor/app": "^6.0.2",
     "@capacitor/core": "6.2.0",
+    "@capacitor/ios": "6.2.0",
     "@capacitor/local-notifications": "^6.1.0"
   },
   "devDependencies": {

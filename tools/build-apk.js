@@ -51,11 +51,11 @@ const apksigner = path.join(buildTools, isWin ? 'apksigner.bat' : 'apksigner');
 const distDir = path.join(root, 'dist');
 fs.mkdirSync(distDir, { recursive: true });
 
-// 产物名固定为 meridians-acupoints.apk；版本号仍以 build.gradle 为准（只写进包信息）
+// 产物名带版本号：meridians-acupoints-v<versionName>.apk；版本以 build.gradle 的 versionName 为准
 const gradleText = fs.existsSync(path.join(androidDir, 'app', 'build.gradle'))
   ? fs.readFileSync(path.join(androidDir, 'app', 'build.gradle'), 'utf8') : '';
 const appVersion = (gradleText.match(/versionName\s+"([^"]+)"/) || [])[1] || '1.0';
-const apkName = 'meridians-acupoints.apk';
+const apkName = 'meridians-acupoints-v' + appVersion + '.apk';
 
 /* 签名口令不写进仓库：优先读环境变量 XWB_KS_PASS，其次读本机 app/android/keystore.properties（已 gitignore） */
 function keystoreConfig() {

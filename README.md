@@ -5,6 +5,8 @@
 > 维护 / 开发交接请看 **[docs/产品说明.md](docs/产品说明.md)**（产品定位、功能地图、代码架构、数据模型、构建发布与维护手册）。
 >
 > 上架备案 / 软著 / 商店后台要填的包名、签名与材料见 **[docs/上架材料-包名签名与资质.md](docs/上架材料-包名签名与资质.md)**。
+>
+> 正在办 APP 备案、要接着往下走：先看 **[docs/上线交接-APP备案进度.md](docs/上线交接-APP备案进度.md)**（云资源、域名、已完成到哪一步、下一步、待办与时间节点）。
 
 基于 **真实解剖人体**（Z-Anatomy，成年男性，身高 1709.5 mm）与 **WHO 2008 标准 361 经穴的专家共识毫米级坐标**（Acu361），可 360° 旋转、缩放、按部位聚焦的 3D 经络穴位图谱。
 
@@ -16,7 +18,7 @@
 
 | 模块 | 说明 |
 | --- | --- |
-| 真实人体 | 加载 `data/acu361/skin.glb`（Z-Anatomy 男性皮肤，28k 顶点） |
+| 真实人体 | 加载 `data/acu361/skin.glb`（Z-Anatomy 男性皮肤，26k 顶点） |
 | 363 穴 | WHO 标准 361 经穴（309 双侧 + 52 中线）+ 经外奇穴印堂、太阳 = **363 码**，实际渲染 **673 个点**（双侧+中线） |
 | 精确对齐 | 坐标来自 7 位针灸专家共识，标注在同一具模型皮肤上（数据集声明：距皮肤中位 0.005 mm，最大 0.02 mm） |
 | 360° 交互 | 左键旋转、右键平移、**滚轮以鼠标位置为中心缩放**；手机端**单指旋转、双指捏合缩放**（以双指中点为中心，带限幅，稳定不甩飞） |
@@ -92,15 +94,15 @@ Windows 也可直接双击 `start.bat`（自动开服并打开浏览器）。
 `app/` 是 Capacitor 壳，把整个站点（含 4 个 GLB，约 41 MB）打进 APK，**装好即离线可用**，不需要联网或电脑开服。
 
 ```bash
-node tools/build-apk.js           # debug 版 → dist/meridians-acupoints-debug.apk
-node tools/build-apk.js release   # 签名 release 版 → dist/meridians-acupoints.apk（需自备签名密钥，见下）
+node tools/build-apk.js           # debug 版 → dist/meridians-acupoints-v1.9-debug.apk
+node tools/build-apk.js release   # 签名 release 版 → dist/meridians-acupoints-v1.9.apk（需自备签名密钥，见下）
 ```
 
 > debug 版用本机调试证书签名；若手机已安装 release 版或另一台机器构建的 debug 版，签名不同无法覆盖，需先卸载旧版再装。
 
 签名密钥与口令**不进仓库**（`.gitignore` 已排除 `*.jks`、`*.keystore`、`keystore.properties`）：把 keystore 放到 `app/android/xueweibiao-release.jks`，在 `app/android/keystore.properties` 里写 `storeFile / keyAlias / storePassword / keyPassword`，或直接设置环境变量 `XWB_KS_PASS`。签名文件请离线备份，换密钥后旧安装无法覆盖升级。
 
-版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`（当前 6 / 1.5），商店升级要求 `versionCode` 递增；产物名固定为 `meridians-acupoints.apk`，不随版本变化。
+版本号只改 `app/android/app/build.gradle` 里的 `versionCode` / `versionName`（当前 10 / 1.9），商店升级要求 `versionCode` 递增；产物名自动带版本号 `meridians-acupoints-v<versionName>.apk`，与包内版本一致。
 
 流程：`app/sync-web.js` 把根目录的 `index.html / css / js / data` 复制到 `app/www` → `cap sync android`（同时注册原生插件）→ Gradle `assembleDebug` / `assembleRelease` → release 版再 zipalign + apksigner。
 
@@ -154,11 +156,11 @@ sudo dpkg -i dist/meridians-acupoints_1.2_amd64.deb
 
 ### 上架应用商店（安卓）
 
-`dist/meridians-acupoints.apk` 是已签名 release 包，可作为各商店的安装包；上架前还要准备：
+`dist/meridians-acupoints-v1.9.apk` 是已签名 release 包（30,825,221 字节，SHA-256 `b246cf1a…0aeb`），可作为各商店的安装包；上架前还要准备：
 
 1. **主体与备案**
    - 注册开发者账号：华为、小米、OPPO、vivo、荣耀、应用宝（腾讯）等；企业主体可选的类目和推广位通常更多。
-   - **APP 备案**（工信部，2023 年起强制）：提交 App 名称、包名、签名 MD5、公钥、主办者信息；腾讯云备案控制台可办理。签名信息可用 `apksigner verify --print-certs` 查看。
+   - **APP 备案**（工信部，2023 年起强制）：提交 App 名称、包名、签名 MD5、公钥、主办者信息；腾讯云备案控制台可办理。签名信息可用 `apksigner verify --print-certs` 查看。纯离线 APP 也要选一个境内云资源（CVM/轻量 ≥3 个月，或合规云开发），只是作为接入资源，不需要把 APP 部署上去。
    - 如有官网 / 后端域名，另做 **ICP 备案**。
 2. **软著与资质**
    - 软件著作权登记（中国版权保护中心，通常约 30 个工作日，可加急）；多数商店要求或作为加分项。
@@ -173,12 +175,13 @@ sudo dpkg -i dist/meridians-acupoints_1.2_amd64.deb
    - 版本号在 `app/android/app/build.gradle` 的 `versionCode` / `versionName`，每次上架递增。
    - Google Play 需要 AAB（`bundleRelease`）并满足 target API 要求；国内商店一般收 APK。
 5. **审核材料**
+   - 3D 模型会阴/腹股沟已做平滑处理（2026-12-12），正面/背面/斜侧无生殖器细节，截图可用（避开裸体全身）。
    - 各尺寸截图、512×512 图标、简介、关键词、分类、内容分级。
    - 建议附一份说明：数据来源（Acu361 / Z-Anatomy / GB/T 12346-2021）、免责声明、非诊疗用途。
 6. **常见驳回点**
    - 缺 APP 备案、隐私政策打不开、首次启动未弹隐私协议、权限说明不清、医疗宣称、图标 / 名称侵权、签名与备案不一致。
 
-> iOS 上架另需 Apple Developer（99 美元/年）+ Mac/Xcode；当前仓库只有 Android 壳，需要时可另建 Capacitor iOS 工程。
+> iOS 上架另需 Apple Developer（99 美元/年）+ Mac/Xcode；iOS 工程已就位（`app/ios/`，Capacitor 6），编译必须用 macOS，出包与上架步骤见 `docs/iOS-打包与上架.md`。
 
 
 ### 手机访问（同一 Wi-Fi）

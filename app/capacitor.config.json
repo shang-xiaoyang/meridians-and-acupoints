@@ -6,6 +6,10 @@
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false
   },
+  "ios": {
+    "backgroundColor": "#f7f2e7",
+    "contentInset": "never"
+  },
   "server": {
     "androidScheme": "https"
   },

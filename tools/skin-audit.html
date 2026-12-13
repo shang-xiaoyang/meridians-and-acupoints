@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>皮肤局部诊断</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#050b14;color:#e6f1fa;font:13px system-ui}canvas{display:block;width:100%;height:100%}#controls{position:fixed;top:12px;left:12px;display:flex;gap:6px}button{padding:7px 10px;background:#142a3a;color:#e6f1fa;border:1px solid #487189;border-radius:6px;cursor:pointer}#info{position:fixed;left:12px;bottom:12px;max-width:85vw;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="controls"><button data-model="original">原始皮肤</button><button data-model="before">腹股沟修改后</button><button data-model="current">当前皮肤</button><button id="normal">法线检查</button></div><div id="info"></div>
+<script src="/js/vendor/three.min.js"></script><script src="/js/vendor/GLTFLoader.js"></script><script src="/js/vendor/OrbitControls.js"></script>
+<script>
+(() => {
+const canvas=document.getElementById('c'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,1,30000);camera.position.set(-2.3,624.2,797.8);const controls=new THREE.OrbitControls(camera,canvas);controls.target.set(80.3,783.4,-257.7);controls.update();
+function environment(){const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d'),grd=g.createLinearGradient(0,0,0,512);grd.addColorStop(0,'#0b1d33');grd.addColorStop(.42,'#22456b');grd.addColorStop(.5,'#6b8ca8');grd.addColorStop(.62,'#2b4258');grd.addColorStop(1,'#050b14');g.fillStyle=grd;g.fillRect(0,0,1024,512);const rg=g.createRadialGradient(300,150,10,300,150,240);rg.addColorStop(0,'rgba(255,240,214,.95)');rg.addColorStop(1,'rgba(255,240,214,0)');g.fillStyle=rg;g.fillRect(0,0,1024,512);const tex=new THREE.CanvasTexture(c);tex.mapping=THREE.EquirectangularReflectionMapping;const p=new THREE.PMREMGenerator(renderer),env=p.fromEquirectangular(tex).texture;tex.dispose();p.dispose();return env}scene.environment=environment();
+scene.add(new THREE.HemisphereLight(0xcfe2ff,0x0a1420,.62));const key=new THREE.DirectionalLight(0xfff1dc,1.35);key.position.set(-1200,2200,1800);scene.add(key);const fill=new THREE.DirectionalLight(0x8fc0ff,.75);fill.position.set(1600,1000,-1200);scene.add(fill);const rim=new THREE.DirectionalLight(0x9fe8ff,.9);rim.position.set(600,1700,-2000);scene.add(rim);
+const files={original:'/tools/_qa_models/original.glb',clean:'/tools/_qa_models/clean_direct.glb',welded:'/tools/_qa_models/welded_pelvis.glb',candidate:'/tools/_qa_models/smooth_body_original_head.glb',before:'/tools/_qa_models/before_spots.glb',current:'/data/acu361/skin.glb'},material=new THREE.MeshStandardMaterial({color:0xc98f5f,roughness:.6,metalness:.12,envMapIntensity:.85,emissive:0x140a04,emissiveIntensity:.16,side:THREE.DoubleSide}),normalMaterial=new THREE.MeshNormalMaterial({side:THREE.DoubleSide});let root,mesh,model='current',normals=false;
+function render(){renderer.render(scene,camera)}
+function load(name){model=name;if(root)scene.remove(root);new THREE.GLTFLoader().load(files[name],g=>{root=g.scene;root.traverse(o=>{if(o.isMesh){mesh=o;o.material=normals?normalMaterial:material;o.frustumCulled=false}});scene.add(root);document.getElementById('info').textContent=name;render()})}
+for(const b of document.querySelectorAll('[data-model]'))b.onclick=()=>load(b.dataset.model);document.getElementById('normal').onclick=()=>{normals=!normals;if(mesh)mesh.material=normals?normalMaterial:material;render()};controls.addEventListener('change',render);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);render()});
+canvas.addEventListener('click',e=>{if(!mesh)return;const r=new THREE.Raycaster();r.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);const h=r.intersectObject(mesh)[0];if(h){const a=mesh.geometry.attributes.position,i=h.faceIndex;document.getElementById('info').textContent=JSON.stringify({face:i,point:h.point.toArray(),vertices:[a.getX(h.face.a),a.getY(h.face.a),a.getZ(h.face.a),a.getX(h.face.b),a.getY(h.face.b),a.getZ(h.face.b),a.getX(h.face.c),a.getY(h.face.c),a.getZ(h.face.c)]})}});
+const q=new URLSearchParams(location.search);if(q.has('view')){const v=q.get('view');if(v==='front'){camera.position.set(0,850,850);controls.target.set(0,850,0)}if(v==='head'){camera.position.set(0,1780,350);controls.target.set(0,1650,0)}if(v==='back'){camera.position.set(0,1150,-650);controls.target.set(0,1100,-80)}controls.update()}load(q.get('model')||'current');window.skinAudit={load,render,camera,controls,renderer,scene,get mesh(){return mesh}};
+})();
+</script>
+</body>
+</html>

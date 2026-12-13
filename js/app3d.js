@@ -26,6 +26,7 @@
   let skinReady = false;
   let skinMat = null;
   let skinGhostMat = null;
+  let soleOverlay = null;
 
   let selectedCode = null;
   let activeMeridian = null;
@@ -130,6 +131,27 @@
       p: camera.position.toArray().map(n => +n.toFixed(1)),
       t: controls.target.toArray().map(n => +n.toFixed(1))
     });
+    window.__skinHit = (x, y) => {
+      if (!skinRoot) return null;
+      const rect = canvas.getBoundingClientRect();
+      raycaster.setFromCamera(new THREE.Vector2(
+        (x - rect.left) / rect.width * 2 - 1,
+        -(y - rect.top) / rect.height * 2 + 1
+      ), camera);
+      return raycaster.intersectObject(skinRoot, true).map(hit => {
+        const pos = hit.object.geometry.attributes.position;
+        const normal = hit.object.geometry.attributes.normal;
+        const vertex = i => ({
+          p: [pos.getX(i), pos.getY(i), pos.getZ(i)],
+          n: normal ? [normal.getX(i), normal.getY(i), normal.getZ(i)] : null
+        });
+        return {
+          face: hit.faceIndex,
+          point: hit.point.toArray(),
+          vertices: [vertex(hit.face.a), vertex(hit.face.b), vertex(hit.face.c)]
+        };
+      });
+    };
   }
 
   function makeEnvironment() {
@@ -227,6 +249,7 @@
       snapExtraPoints();
       if (window.__acu) window.__acu.skin = true;
       applyLayers();
+      buildSoleOverlay();
 
       // 依据模型实际包围盒微调相机目标（理论上脚底 y=0、身高 1709.5）
       const box = new THREE.Box3().setFromObject(skinRoot);
@@ -239,6 +262,65 @@
     }, undefined, err => {
       console.error('skin load failed', err);
       hint.textContent = '人体模型加载失败：请用本地服务器打开（npm start）';
+    });
+  }
+
+  /* =========================================================
+     足底反射区覆盖层（养生模块）
+     两张透明贴图贴在左右足底下 1mm 处；贴图由 js/reflex.js 用
+     同一份器官 fx/fy 烘焙，再按 foot-L.png 的轮廓裁剪。
+     平面范围 = 足底图片的整幅（含透明边），因此器官相对足底的
+     位置与 2D 器官图完全一致；涌泉 KI1 金环约落在 WHO 坐标处。
+     ========================================================= */
+  const SOLE = {
+    x0: 31.6248, x1: 159.8478,   // 左足图片框（右足取负）
+    z0: -116.9214, z1: 153.7681, // z1 = 趾端侧
+    y: -1.0
+  };
+
+  function soleQuad(x0, x1) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([
+      x0, SOLE.y, SOLE.z1,
+      x1, SOLE.y, SOLE.z1,
+      x1, SOLE.y, SOLE.z0,
+      x0, SOLE.y, SOLE.z0
+    ], 3));
+    // v=1 是画布上缘（趾端），v=0 是足跟
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    return g;
+  }
+
+  function buildSoleOverlay() {
+    if (soleOverlay || !scene) return;
+    const RD = window.REFLEX_DATA;
+    if (!RD || !RD.makeSoleTexture) return;
+
+    soleOverlay = new THREE.Group();
+    soleOverlay.name = 'soleOverlay';
+    soleOverlay.visible = false;
+    scene.add(soleOverlay);
+
+    [['L', SOLE.x0, SOLE.x1], ['R', -SOLE.x1, -SOLE.x0]].forEach(([side, x0, x1]) => {
+      const geo = soleQuad(x0, x1);
+      RD.makeSoleTexture(side).then(cv => {
+        if (!cv || !soleOverlay) return;
+        const tex = new THREE.CanvasTexture(cv);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false
+        }));
+        mesh.name = 'soleReflex' + side;
+        mesh.renderOrder = 5;
+        mesh.frustumCulled = false;
+        soleOverlay.add(mesh);
+      });
     });
   }
 
@@ -557,6 +639,18 @@
       points: acuPoints.length, markers: markers.length,
       skin: skinReady, layers: layerOn,
       xray: on => { xrayMode = !!on; applyLayers(); setMarkerStyle(); },
+      view: key => applyView(key),
+      // 诊断用：直接落到指定机位，便于按用户截图的角度逐处核对皮肤
+      look: (pos, target) => {
+        camTween = null;                 // 取消进行中的镜头过渡
+        const damp = controls.enableDamping;
+        controls.enableDamping = false;  // 避免阻尼把机位拉回旧值
+        camera.position.fromArray(pos);
+        controls.target.fromArray(target);
+        controls.enabled = true;
+        controls.update();
+        controls.enableDamping = damp;
+      },
       selectPoint: (code, opts) => selectPoint(code, opts || { focus: false }),
       focusPoint: jumpToPoint,
       showPulse,
@@ -961,7 +1055,8 @@
     left: { pos: [-3150, 1000, 0], target: [0, 850, 0], label: '左侧面' },
     right: { pos: [3150, 1000, 0], target: [0, 850, 0], label: '右侧面' },
     top: { pos: [0, 2850, 380], target: [0, 1150, 0], label: '顶视' },
-    bottom: { pos: [0, -320, 1250], target: [0, 300, 0], label: '底视' }
+    bottom: { pos: [0, -320, 1250], target: [0, 300, 0], label: '底视' },
+    sole: { pos: [0, -620, 220], target: [0, 70, 30], label: '足底' }
   };
   const REGIONS = {
     head: { pos: [0, 1640, 680], target: [0, 1600, 0], label: '头面' },
@@ -1893,11 +1988,16 @@
     DEMO.breath = { group: b, shell, wire, arrow, dia, baseY: belly.y, baseZ: belly.z, arrowZ: navel[2] + 62 };
 
     /* ---------- 小周天（任督循环） ---------- */
-    const gvAll = acuPoints.filter(p => p.code.startsWith('GV') && p.side === 'M')
-      .sort((a, c) => a.pos[1] - c.pos[1]);
-    const gv20 = gvAll.find(p => p.code === 'GV20');
-    const topY = gv20 ? gv20.pos[1] : 1700;
-    const gvUp = gvAll.filter(p => p.pos[1] <= topY + 1).map(p => p.pos);
+    const gvAll = acuPoints.filter(p => p.code.startsWith('GV') && p.side === 'M');
+    // 后升只取 GV1…GV20（会阴/长强 → 脊背 → 百会）。
+    // 必须按穴位序号排，不能按 pos[1] 排：GV21–GV28（前顶…龈交）在 y 上与
+    // GV15–GV19 交错，按高度排会让光点在脑后与面部之间反复横跳；且百会是
+    // 全头最高点，按高度排会被排到所有面部穴之后。
+    const gvNo = p => parseInt(p.code.slice(2), 10) || 0;
+    const gvUp = gvAll
+      .filter(p => gvNo(p) <= 20)
+      .sort((a, c) => gvNo(a) - gvNo(c))
+      .map(p => p.pos);
     const cvAll = acuPoints.filter(p => p.code.startsWith('CV') && p.side === 'M')
       .sort((a, c) => c.pos[1] - a.pos[1]);          // 承浆 → 会阴
     const perineum = midPointOf('CV1') || cvAll[cvAll.length - 1].pos;
@@ -2639,6 +2739,16 @@
     });
 
     updateDemo(dt);
+
+    // 足底覆盖层只在相机低于脚底时显示，正面/背面视角不会看到一条贴地亮线
+    if (soleOverlay) {
+      const want = !!layerOn.skin && camera.position.y < 20 && soleOverlay.children.length > 0;
+      if (soleOverlay.visible !== want) {
+        soleOverlay.visible = want;
+        const note = document.getElementById('sole-note');
+        if (note) note.hidden = !want;
+      }
+    }
 
     renderer.render(scene, camera);
   }

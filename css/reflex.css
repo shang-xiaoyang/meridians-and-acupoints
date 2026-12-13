@@ -1,0 +1,356 @@
+/* =========================================================
+   足底反射区（独立养生模块）
+   说明：反射区不是 WHO / GB/T 经穴标准，区界为示意。
+   ========================================================= */
+.rf-card{ width: min(1000px, 100%); }
+.rf-body{ padding: 16px 20px 22px; overflow-y: auto; }
+
+/* 图层栏里的独立养生入口 */
+.layer-sep{ height: 1px; margin: 4px 5px; background: var(--stroke); }
+.layer-rail #btn-reflex{ color: var(--ink-gold); }
+.layer-rail #btn-reflex:hover{ color: var(--ink-gold); background: rgba(255,196,77,0.10); }
+.layer-rail #btn-reflex.on{ color: var(--ink-gold); background: rgba(255,196,77,0.14); }
+
+/* 手机端：图层栏和工具条会重叠，足底入口改放在「足部」旁边 */
+.rf-entry-bar{ display: none; color: var(--ink-gold); border-color: rgba(255,196,77,0.28); }
+@media (max-width: 900px){
+  .rf-entry-bar{ display: inline-flex; }
+  .layer-rail #btn-reflex,
+  .layer-sep{ display: none; }
+}
+
+.rf-intro{
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 14px; margin-bottom: 14px;
+  border: 1px solid var(--stroke); border-radius: 14px;
+  background: rgba(var(--tint-rgb),0.025);
+}
+.rf-intro .rf-seal{
+  flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px;
+  display: grid; place-items: center;
+  font-family: "STKaiti","KaiTi", var(--font); font-size: 18px; font-weight: 700;
+  color: var(--ink-gold); background: rgba(255,196,77,0.14);
+  border: 1px solid rgba(255,196,77,0.34);
+}
+.rf-intro h2{ font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+.rf-intro p{ margin-top: 3px; font-size: 11.5px; line-height: 1.7; color: var(--txt-dim); }
+.rf-intro b{ color: var(--txt); font-weight: 600; }
+
+.rf-stage{
+  display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(300px, 0.88fr);
+  gap: 16px; align-items: start;
+}
+.rf-map-wrap{
+  position: relative;
+  border: 1px solid var(--stroke); border-radius: 16px;
+  padding: 6px 6px 4px;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(var(--accent-rgb),0.055), transparent 62%),
+    rgba(var(--tint-rgb),0.018);
+}
+.rf-map{ display: block; width: 100%; height: auto; max-height: 54vh; }
+.rf-map text{ font-family: var(--font); }
+
+/* 器官图 / 分区图切换 */
+.rf-viewbar{
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 2px 4px 8px;
+}
+.rf-view-title{
+  font-size: 11.5px; color: var(--txt-faint); letter-spacing: 1px;
+}
+.rf-seg{
+  display: inline-flex; gap: 2px; padding: 2px;
+  border: 1px solid var(--stroke); border-radius: 999px;
+  background: rgba(var(--tint-rgb),0.03);
+}
+.rf-seg[hidden]{ display: none; }
+.rf-seg button{
+  height: 24px; padding: 0 11px; border: 0; border-radius: 999px;
+  background: none; color: var(--txt-faint);
+  font-family: var(--font); font-size: 11px; cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.rf-seg button:hover{ color: var(--txt); }
+.rf-seg button.on{
+  color: var(--txt); font-weight: 600;
+  background: rgba(var(--accent-rgb),0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb),0.20);
+}
+.rf-map-host{ display: block; }
+.rf-map-organ{ max-height: 62vh; }
+
+/* 真实足底 + 脏腑渲染 */
+.rf-map-organ{
+  --rf-line: rgba(255,255,255,.78);
+  --rf-label-bg: rgba(255,255,255,.96);
+  --rf-label-ink: #241a14;
+}
+[data-theme="light"] .rf-map-organ{ --rf-line: rgba(70,45,30,.55); }
+.rf-ofoot{
+  filter:
+    drop-shadow(0 1px 1px rgba(var(--shade-rgb),0.20))
+    drop-shadow(0 5px 14px rgba(var(--shade-rgb),0.16));
+}
+.rf-organ{ cursor: pointer; outline: none; }
+.rf-organ-img{
+  transition: filter .16s;
+  filter: drop-shadow(0 2px 2.2px rgba(40,15,5,0.50));
+}
+.rf-organ:hover .rf-organ-img,
+.rf-organ:focus-visible .rf-organ-img{
+  filter: drop-shadow(0 2px 3px rgba(40,15,5,0.60)) brightness(1.04);
+}
+.rf-organ.sel .rf-organ-img{
+  filter: drop-shadow(0 2px 4px rgba(40,15,5,0.60)) brightness(1.07);
+}
+.rf-organ-line{ fill: none; stroke: var(--rf-line); stroke-width: 1.2; pointer-events: none; }
+.rf-organ-dot{ fill: #fff; stroke: rgba(0,0,0,.38); stroke-width: 1; pointer-events: none; }
+.rf-label-box{
+  fill: var(--rf-label-bg);
+  stroke: rgba(0,0,0,.16);
+  stroke-width: 1;
+}
+.rf-label-text{
+  fill: var(--rf-label-ink);
+  font-size: 16px; font-weight: 700; letter-spacing: 1px;
+}
+.rf-organ:hover .rf-label-box,
+.rf-organ:focus-visible .rf-label-box{ stroke: rgba(0,0,0,.30); }
+.rf-organ.sel .rf-label-box{
+  fill: #fff4d6;
+  stroke: var(--ink-gold);
+  stroke-width: 1.6;
+}
+.rf-organ.sel .rf-label-text{ fill: #7a4a00; }
+.rf-ofoot-cap{
+  fill: var(--txt-faint); font-size: 12.5px; text-anchor: middle;
+  letter-spacing: 2px;
+}
+
+.rf-foot{
+  fill: rgba(var(--tint-rgb),0.055);
+  stroke: var(--stroke-strong);
+  stroke-width: 1.1;
+}
+.rf-zone{ cursor: pointer; outline: none; }
+.rf-zone .rf-shape{
+  fill: var(--rf-color);
+  fill-opacity: .18;
+  stroke: var(--rf-color);
+  stroke-opacity: .62;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  transition: fill-opacity .15s, stroke-opacity .15s;
+}
+.rf-zone .rf-shape[data-line="1"]{
+  fill: none; stroke-width: 7; stroke-linecap: round; stroke-opacity: .32;
+}
+.rf-zone:hover .rf-shape,
+.rf-zone:focus-visible .rf-shape{ fill-opacity: .40; stroke-opacity: 1; }
+.rf-zone.sel .rf-shape{
+  fill-opacity: .62;
+  stroke-opacity: 1;
+  stroke-width: 1.7;
+  filter: drop-shadow(0 0 3px var(--rf-color));
+}
+.rf-zone.sel .rf-shape[data-line="1"]{ stroke-opacity: .85; }
+
+.rf-foot-label{
+  fill: var(--txt-dim); font-size: 9px; text-anchor: middle;
+  letter-spacing: 3px; opacity: .85;
+}
+.rf-yq{ fill: none; stroke: #ffd166; stroke-width: 2.4; }
+.rf-yq-halo{ fill: none; stroke: rgba(255,255,255,.55); stroke-width: 1.4; }
+.rf-yq-dot{ fill: #ffd166; }
+.rf-yq-text{
+  fill: #ffd166; font-size: 13.5px; font-weight: 700; letter-spacing: .5px;
+  paint-order: stroke; stroke: rgba(26,15,8,.88); stroke-width: 2.8px;
+  stroke-linejoin: round; pointer-events: none;
+}
+
+/* 浅色主题：宣纸底上加深反射区与涌泉环，避免过淡 */
+[data-theme="light"] .rf-zone .rf-shape{ fill-opacity: .26; stroke-opacity: .82; }
+[data-theme="light"] .rf-zone:hover .rf-shape,
+[data-theme="light"] .rf-zone:focus-visible .rf-shape{ fill-opacity: .44; stroke-opacity: 1; }
+[data-theme="light"] .rf-zone.sel .rf-shape{ fill-opacity: .58; }
+[data-theme="light"] .rf-yq{ stroke: #b7791f; }
+[data-theme="light"] .rf-yq-halo{ stroke: rgba(0,0,0,.16); }
+[data-theme="light"] .rf-yq-dot{ fill: #b7791f; }
+[data-theme="light"] .rf-yq-text{ fill: #8a5a12; stroke: rgba(255,250,240,.94); }
+[data-theme="light"] .rf-lg-dot.gold{ border-color: #b7791f; }
+
+.rf-map-legend{
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+  padding: 4px 8px 8px; font-size: 10.5px; color: var(--txt-faint);
+}
+.rf-map-legend span{ display: inline-flex; align-items: center; gap: 5px; }
+.rf-lg-dot{ width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.rf-lg-dot.gold{ background: transparent; border: 2px solid #ffd166; }
+.rf-lg-dot.multi{ background: linear-gradient(135deg,#ff7b7b,#ffc44d,#57d9f5,#c9a0ff); }
+.rf-lg-dot.small{ width: 10px; height: 10px; border: 2px solid #8fd3ff; background: rgba(255,250,240,.9); box-sizing: border-box; }
+
+/* 小反射区标记 */
+.rf-mark{ cursor: pointer; outline: none; }
+.rf-mark-halo{ fill: rgba(255,250,240,.82); }
+.rf-mark-dot{ fill: var(--rf-color); stroke: rgba(255,255,255,.95); stroke-width: 1.4; transition: stroke-width .15s; }
+.rf-mark-core{ fill: #fffaf0; }
+.rf-mark-band-halo{ stroke: rgba(255,250,240,.72); stroke-width: 9; }
+.rf-mark-band{ stroke: var(--rf-color); stroke-width: 4; stroke-dasharray: 5 3; }
+.rf-mark-text{
+  fill: #fff8ec; font-size: 11.5px; font-weight: 700; letter-spacing: .4px;
+  paint-order: stroke; stroke: rgba(22,13,8,.86); stroke-width: 2.6px;
+  stroke-linejoin: round; pointer-events: none;
+  opacity: 0; transition: opacity .15s;
+}
+.rf-mark:hover .rf-mark-text,
+.rf-mark:focus-visible .rf-mark-text,
+.rf-mark.sel .rf-mark-text{ opacity: 1; }
+[data-theme="light"] .rf-mark-text{ fill: #2a1c12; stroke: rgba(255,250,240,.92); }
+.rf-mark:hover .rf-mark-dot,
+.rf-mark:focus-visible .rf-mark-dot{ stroke-width: 2.4; }
+.rf-mark.sel .rf-mark-dot{ stroke: #fff; stroke-width: 2.6; }
+.rf-mark.sel .rf-mark-band{ stroke-width: 5.5; }
+.rf-mark.sel .rf-mark-text{ stroke: rgba(0,0,0,.95); }
+
+.rf-tip{
+  position: absolute; z-index: 3; pointer-events: none;
+  padding: 4px 8px; border-radius: 7px;
+  font-size: 11px; color: var(--txt);
+  background: rgba(var(--glass-rgb),0.96);
+  border: 1px solid var(--stroke-strong);
+  box-shadow: 0 6px 18px rgba(var(--shade-rgb),0.3);
+  white-space: nowrap;
+}
+
+/* 同一位置叠了多个反射区时的选择浮层 */
+.rf-pick{
+  position: absolute; z-index: 6; min-width: 156px; max-width: 236px;
+  padding: 7px; border-radius: 12px;
+  background: rgba(var(--glass-rgb),0.98);
+  border: 1px solid var(--stroke-strong);
+  box-shadow: 0 12px 30px rgba(var(--shade-rgb),0.48);
+}
+.rf-pick[hidden]{ display: none; }
+.rf-pick b{
+  display: block; margin: 1px 4px 6px;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .5px; color: var(--txt-faint);
+}
+.rf-pick button{
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 7px 8px; border: 0; border-radius: 8px; background: none;
+  color: var(--txt); font-family: var(--font); font-size: 12.5px;
+  text-align: left; cursor: pointer;
+}
+.rf-pick button:hover,
+.rf-pick button:focus-visible{ background: rgba(var(--accent-rgb),0.14); outline: none; }
+.rf-pick button i{ width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.rf-pick button span{ margin-left: auto; font-size: 10px; color: var(--txt-faint); }
+
+.rf-detail{
+  min-height: 300px;
+  border: 1px solid var(--stroke); border-radius: 16px;
+  padding: 15px 16px 14px;
+  background: rgba(var(--tint-rgb),0.022);
+}
+.rf-d-intro .rf-d-orb{
+  width: 38px; height: 38px; border-radius: 12px; margin-bottom: 10px;
+  display: grid; place-items: center;
+  font-family: "STKaiti","KaiTi", var(--font); font-size: 20px; font-weight: 700;
+  color: var(--ink-gold); background: rgba(255,196,77,0.14);
+  border: 1px solid rgba(255,196,77,0.34);
+}
+.rf-d-intro h3{ font-size: 16px; font-weight: 700; letter-spacing: 1px; }
+.rf-d-intro p{ margin-top: 7px; font-size: 12px; line-height: 1.8; color: var(--txt-dim); }
+.rf-d-intro b{ color: var(--txt); font-weight: 600; }
+.rf-d-tips{
+  display: flex; flex-direction: column; gap: 5px;
+  margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+  border: 1px dashed var(--stroke);
+  font-size: 11px; color: var(--txt-faint); line-height: 1.55;
+}
+
+.rf-d-head{
+  display: flex; align-items: flex-start; gap: 10px;
+  padding-bottom: 10px; border-bottom: 1px solid var(--stroke);
+}
+.rf-d-dot{
+  flex: 0 0 auto; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%;
+}
+.rf-d-thumb{
+  flex: 0 0 auto; width: 54px; height: 54px; padding: 3px;
+  border-radius: 13px; object-fit: contain;
+  background: radial-gradient(circle at 50% 42%, rgba(255,255,255,0.95), rgba(var(--tint-rgb),0.05));
+  border: 1px solid var(--stroke);
+}
+.rf-d-head h3{ font-size: 20px; font-weight: 700; letter-spacing: 1px; }
+.rf-d-head p{ margin-top: 2px; font-size: 10.5px; color: var(--txt-faint); letter-spacing: .5px; }
+
+.rf-d-row{ margin-top: 11px; }
+.rf-d-row b{
+  display: block; margin-bottom: 3px;
+  font-size: 10.5px; font-weight: 600; color: var(--txt-faint); letter-spacing: 1.5px;
+}
+.rf-d-row p{ font-size: 12.5px; line-height: 1.75; color: var(--txt); }
+.rf-d-note{
+  margin-top: 12px; padding: 9px 11px;
+  border-left: 2px solid rgba(var(--danger-rgb),0.55);
+  background: rgba(var(--danger-rgb),0.055);
+  font-size: 11.5px; line-height: 1.7; color: var(--txt-dim);
+}
+.rf-3d{ margin-top: 14px; width: 100%; justify-content: center; }
+
+.rf-chips{
+  margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid var(--stroke);
+}
+.rf-chip-group{
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin-bottom: 8px;
+}
+.rf-chip-label{
+  flex: 0 0 auto; width: 78px;
+  font-size: 10.5px; color: var(--txt-faint); letter-spacing: 1px;
+}
+.rf-chip{
+  height: 27px; padding: 0 10px;
+  border: 1px solid var(--stroke); border-radius: 999px;
+  background: rgba(var(--tint-rgb),0.035);
+  color: var(--txt-dim); font-family: var(--font); font-size: 11.5px;
+  cursor: pointer; transition: all .15s;
+}
+.rf-chip:hover{ color: var(--txt); border-color: var(--stroke-strong); background: rgba(var(--tint-rgb),0.08); }
+.rf-chip.sel{
+  color: var(--on-accent); font-weight: 700;
+  background: linear-gradient(135deg, rgba(var(--accent-rgb),0.9), rgba(var(--accent2-rgb),0.85));
+  border-color: transparent;
+}
+.rf-chip i{
+  font-style: normal; margin-left: 4px; font-size: 9.5px;
+  opacity: .62; font-weight: 400;
+}
+.rf-chip.sel i{ opacity: .8; }
+
+.rf-note{
+  margin-top: 14px; padding: 10px 12px;
+  border: 1px dashed var(--stroke); border-radius: 10px;
+  font-size: 11px; line-height: 1.75; color: var(--txt-faint);
+}
+
+@media (max-width: 760px){
+  .rf-body{ padding: 10px 12px calc(16px + var(--tab-h, 0px)); }
+  .rf-intro{ padding: 10px 11px; margin-bottom: 10px; }
+  .rf-intro .rf-seal{ width: 30px; height: 30px; font-size: 16px; }
+  .rf-intro h2{ font-size: 13.5px; }
+  .rf-intro p{ font-size: 10.5px; }
+  .rf-stage{ grid-template-columns: 1fr; gap: 10px; }
+  .rf-map{ max-height: none; }
+  .rf-map-organ{ max-height: none; }
+  .rf-viewbar{ padding-bottom: 6px; }
+  .rf-seg button{ height: 26px; }
+  .rf-d-thumb{ width: 48px; height: 48px; }
+  .rf-detail{ min-height: 0; }
+  .rf-chip-label{ width: auto; }
+  .rf-chips{ margin-top: 10px; }
+  .rf-d-head h3{ font-size: 18px; }
+}

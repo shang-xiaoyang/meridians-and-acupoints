@@ -14,11 +14,15 @@
   const C = window.COURSE;
   const DY = window.DAOYIN;
   /* 版本号：与 app/android/app/build.gradle 的 versionName 同步，发版时两处一起改 */
-  const APP_VERSION = '1.5';
+  const APP_VERSION = '1.9';
 
   const KEY = 'xwb.app.v1';
   const CONSENT_KEY = 'xwb_privacy_consent_v1';
   const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const platform = () => (window.Capacitor && window.Capacitor.getPlatform ? window.Capacitor.getPlatform() : 'web');
+  const isIOS = () => platform() === 'ios';
+  /* iOS 每个 App 最多只保留 64 条待发本地通知，超出的由系统直接丢弃；留 4 条余量 */
+  const IOS_PENDING_LIMIT = 60;
 
   /* ---------------- 设置与进度 ---------------- */
   const DEFAULTS = {
@@ -128,6 +132,11 @@
     }
   }
 
+  /* 重建排程 = 全取消 + 全重建，而启动、开关、点通知、回前台都会触发。
+     并发执行会互相覆盖（旧列表把刚关掉的时段又写回来），这里用一条 Promise 链串行化。 */
+  let reschedChain = Promise.resolve();
+  let reschedTimer = null;
+
   const Notify = {
     async ensurePermission() {
       if (isNative()) {
@@ -192,7 +201,8 @@
             id, title, body,
             channelId: chan(tag === 'term' ? 'term' : tag === 'study' ? 'study' : 'shichen'),
             schedule: { at: new Date(Date.now() + 1500) },
-            smallIcon: 'ic_stat_acupoint'
+            smallIcon: 'ic_stat_acupoint',
+            ...(isIOS() && !S.notify.silent ? { sound: 'default' } : {})
           }]
         });
         return;
@@ -209,10 +219,35 @@
       }
     },
 
-    /* 重建全部定时（APP 内）：9 个时辰点 + 节气 + 学习提醒 */
-    async reschedule() {
+    /* 重建全部定时（APP 内）：9 个时辰点 + 节气 + 学习提醒
+       iOS 与 Android 策略不同：
+       - iOS 系统只保留最近 64 条待发通知，超出的静默丢弃。时辰正文只跟整点有关，
+         用「每天固定时刻」重复触发器只占 9 条；节气 26 条；剩余额度按天排学习提醒。
+       - Android 无条数上限，但重复闹钟在 Doze 下会延迟，仍按天预排 14 天一次性通知。
+       重建入口有多个（启动、改设置、点通知、回前台），必须串行执行。 */
+    reschedule() {
+      const run = reschedChain.then(() => this._reschedule());
+      reschedChain = run.catch(() => {});
+      return run;
+    },
+
+    /* 连续点多个时辰格子时合并成一次重建 */
+    rescheduleSoon(delay) {
+      if (reschedTimer) clearTimeout(reschedTimer);
+      reschedTimer = setTimeout(() => {
+        reschedTimer = null;
+        this.reschedule()
+          .then(r => console.log('[notify] rescheduled', r.count))
+          .catch(console.warn);
+      }, delay || 400);
+    },
+
+    async _reschedule() {
       if (!isNative()) return { mode: 'web', count: 0 };
       const { LocalNotifications } = window.Capacitor.Plugins;
+      const ios = isIOS();
+      /* iOS 不传 sound 就是静音；要响铃必须显式给 default */
+      const iosSound = ios && !S.notify.silent ? { sound: 'default' } : {};
       await setupChannels();
       try {
         const pending = await LocalNotifications.getPending();
@@ -223,24 +258,39 @@
 
       const list = [];
       if (S.notify.enabled && S.notify.shichen) {
-        /* 不要用 on + repeats：插件重排重复闹钟时用 RTC（不唤醒设备），
-           锁屏/Doze 下 05:00、07:00 这类点会拖到用户亮屏才补发。
-           改为按天预排一次性 at（14 天 × 最多 9 个点），每次启动/改设置重建。 */
-        const now = new Date();
-        for (let d = 0; d < 14; d++) {
+        if (ios) {
+          /* 每天固定时刻重复：正文取自 shichenAt(h)，与日期无关；改时段/静音设置时整体重建 */
           for (const h of A.REMIND_HOURS) {
             if (!S.hours[h]) continue;
-            const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, 0, 0, 0);
-            if (at <= now) continue;
             const s = A.shichenAt(h, W);
             list.push({
-              id: 20000 + d * 100 + h,
+              id: 21000 + h,
               title: `${s.zhi}时 · ${s.name}`,
               body: shichenBody(s),
-              channelId: chan('shichen'),
-              smallIcon: 'ic_stat_acupoint',
-              schedule: { at, allowWhileIdle: true }
+              schedule: { on: { hour: h, minute: 0 }, repeats: true },
+              ...iosSound
             });
+          }
+        } else {
+          /* 不要用 on + repeats：插件重排重复闹钟时用 RTC（不唤醒设备），
+             锁屏/Doze 下 05:00、07:00 这类点会拖到用户亮屏才补发。
+             改为按天预排一次性 at（14 天 × 最多 9 个点），每次启动/改设置重建。 */
+          const now = new Date();
+          for (let d = 0; d < 14; d++) {
+            for (const h of A.REMIND_HOURS) {
+              if (!S.hours[h]) continue;
+              const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, 0, 0, 0);
+              if (at <= now) continue;
+              const s = A.shichenAt(h, W);
+              list.push({
+                id: 20000 + d * 100 + h,
+                title: `${s.zhi}时 · ${s.name}`,
+                body: shichenBody(s),
+                channelId: chan('shichen'),
+                smallIcon: 'ic_stat_acupoint',
+                schedule: { at, allowWhileIdle: true }
+              });
+            }
           }
         }
       }
@@ -259,14 +309,17 @@
             body: `${info.acts ? info.acts[0] : ''} ${info.eat ? '饮食：' + info.eat : ''}`.trim(),
             channelId: chan('term'),
             smallIcon: 'ic_stat_acupoint',
-            schedule: { at, allowWhileIdle: true }
+            schedule: { at, allowWhileIdle: true },
+            ...iosSound
           });
         });
       }
       if (S.notify.enabled && S.notify.study) {
-        // 每日一课的内容每天不同，所以按天排 90 条（用重复闹钟会导致内容停在排程当天）
+        // 每日一课的内容每天不同，所以按天排（用重复闹钟会导致内容停在排程当天）
+        // iOS 按剩余额度排最近这些天，打开 App / 回到前台时自动续排
+        const days = ios ? Math.max(0, IOS_PENDING_LIMIT - list.length) : 90;
         const now = new Date();
-        for (let d = 0; d < 90; d++) {
+        for (let d = 0; d < days; d++) {
           const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, S.notify.studyHour, 30, 0);
           if (at <= now) continue;
           const lesson = C.lessonForDate(at);
@@ -276,12 +329,15 @@
             body: `${lesson.title} —— 5 个穴位，5 道小题`,
             channelId: chan('study'),
             smallIcon: 'ic_stat_acupoint',
-            schedule: { at, allowWhileIdle: true }
+            schedule: { at, allowWhileIdle: true },
+            ...iosSound
           });
         }
       }
       if (!list.length) return { mode: 'native', count: 0 };
       const res = await LocalNotifications.schedule({ notifications: list });
+      // 记录重建时间：iOS 回到前台时据此续排，避免一次性通知用完后断档
+      try { localStorage.setItem('xwb.notify.builtAt', String(Date.now())); } catch (e) { /* 忽略 */ }
       return { mode: 'native', count: list.length, ids: (res && res.notifications ? res.notifications.map(n => n.id) : []) };
     }
   };
@@ -340,7 +396,8 @@
 
   function closeModalById(kind) {
     const id = kind === 'pulse' ? 'pulse-modal' : kind === 'pulse-wave' ? 'pulse-wave-modal'
-      : kind === 'classics' ? 'classics-modal' : kind === 'shiliao' ? 'shiliao-modal' : 'wx-modal';
+      : kind === 'classics' ? 'classics-modal' : kind === 'shiliao' ? 'shiliao-modal'
+      : kind === 'reflex' ? 'reflex-modal' : 'wx-modal';
     const m = $(id);
     if (m) m.hidden = true;
     if (kind === 'pulse' && window.PULSE_UI) return window.PULSE_UI.close();
@@ -348,10 +405,11 @@
     if (kind === 'wuxing' && window.WUXING_UI) return window.WUXING_UI.close();
     if (kind === 'shiliao' && window.SHILIAO_UI) return window.SHILIAO_UI.close();
     if (kind === 'pulse-wave' && window.PULSE_UI) return window.PULSE_UI.closeWave();
+    if (kind === 'reflex' && window.REFLEX_UI) return window.REFLEX_UI.close();
   }
 
   function closeKnowledgePanels() {
-    ['wx-modal', 'pulse-modal', 'pulse-wave-modal', 'classics-modal', 'shiliao-modal'].forEach(id => {
+    ['wx-modal', 'pulse-modal', 'pulse-wave-modal', 'classics-modal', 'shiliao-modal', 'reflex-modal'].forEach(id => {
       const m = $(id);
       if (!m || m.hidden) return;
       if (id === 'wx-modal') closeModalById('wuxing');
@@ -359,6 +417,7 @@
       else if (id === 'pulse-wave-modal') closeModalById('pulse-wave');
       else if (id === 'classics-modal') closeModalById('classics');
       else if (id === 'shiliao-modal') closeModalById('shiliao');
+      else if (id === 'reflex-modal') closeModalById('reflex');
       else m.hidden = true;
     });
     markKnowledge(null);
@@ -948,10 +1007,11 @@
       <div class="set-group">
         <h3>通知状态</h3>
         ${row('系统权限', `<span id="perm-state">${perm}</span>；通知权限只能到系统设置里关闭`, `<button class="btn" id="perm-btn" data-act="perm">申请权限</button>`)}
-        ${row('精确提醒', 'Android 12+ 需单独允许「闹钟和提醒」，否则锁屏会延迟；授权后也只能在系统页面关闭', `<span id="exact-state">检测中…</span><button class="btn" id="exact-btn" data-act="exact">去开启</button>`)}
+        ${platform() === 'android' ? row('精确提醒', 'Android 12+ 需单独允许「闹钟和提醒」，否则锁屏会延迟；授权后也只能在系统页面关闭', `<span id="exact-state">检测中…</span><button class="btn" id="exact-btn" data-act="exact">去开启</button>`) : ''}
+        ${platform() === 'android' ? row('后台运行', '国产系统的省电策略会冻结后台闹钟，到点不响。需允许「自启动」并把省电策略设为「无限制」', `<button class="btn" data-act="autostart">去设置</button>`) : ''}
         ${row('已排程', '系统里当前登记的提醒条数；改设置或升级后可重建', `<span id="pending-state">检测中…</span><button class="btn" data-act="resched">重建</button>`)}
         ${row('立即测试', '发一条测试通知，确认能收到', `<button class="btn" data-act="test">发送</button>`)}
-        <p class="pane-note">小米 / MIUI 等系统会限制后台自启动：请到「设置 → 应用管理 → 循经识穴 → 省电策略」改为无限制，并允许通知。</p>
+        <p class="pane-note">到点不响多为系统限制：MIUI / 华为 / OPPO / vivo 需允许「自启动」并把省电策略设为「无限制」；Android 12+ 还要允许「闹钟和提醒」。开机或长期待机后，超过 5 分钟的旧提醒会直接丢弃、不再补发，避免一次弹出多条。</p>
       </div>
       <div class="set-group">
         <h3>学习数据</h3>
@@ -1012,18 +1072,20 @@ SOFTWARE.</pre>
         const el = $('perm-state');
         if (el) el.textContent = '无法读取（请到系统设置检查）';
       });
-      LocalNotifications.checkExactNotificationSetting().then(st => {
-        const el = $('exact-state');
-        if (!el) return;
-        const ok = st.exact_alarm === 'granted';
-        el.textContent = ok ? '已授权' : '未授权（锁屏可能延迟）';
-        el.classList.toggle('set-warn', !ok);
-        const btn = $('exact-btn');
-        if (btn) btn.textContent = ok ? '系统设置' : '去开启';
-      }).catch(() => {
-        const el = $('exact-state');
-        if (el) el.textContent = '无法读取（Android 11 及以下无需设置）';
-      });
+      if (platform() === 'android') {
+        LocalNotifications.checkExactNotificationSetting().then(st => {
+          const el = $('exact-state');
+          if (!el) return;
+          const ok = st.exact_alarm === 'granted';
+          el.textContent = ok ? '已授权' : '未授权（锁屏可能延迟）';
+          el.classList.toggle('set-warn', !ok);
+          const btn = $('exact-btn');
+          if (btn) btn.textContent = ok ? '系统设置' : '去开启';
+        }).catch(() => {
+          const el = $('exact-state');
+          if (el) el.textContent = '无法读取（Android 11 及以下无需设置）';
+        });
+      }
       LocalNotifications.getPending().then(p => {
         const el = $('pending-state');
         if (!el) return;
@@ -1139,11 +1201,12 @@ SOFTWARE.</pre>
       if (window.PULSE_UI) window.PULSE_UI.closeWave();
       return;
     }
-    for (const id of ['wx-modal', 'pulse-modal', 'classics-modal', 'shiliao-modal']) {
+    for (const id of ['wx-modal', 'pulse-modal', 'classics-modal', 'shiliao-modal', 'reflex-modal']) {
       const m = $(id);
       if (m && !m.hidden) {
         if (id === 'classics-modal' && window.CLASSICS_UI) return window.CLASSICS_UI.close();
         if (id === 'pulse-modal' && window.PULSE_UI) return window.PULSE_UI.close();
+        if (id === 'reflex-modal' && window.REFLEX_UI) return window.REFLEX_UI.close();
         // 食疗：食谱详情先退回列表，再关面板
         if (id === 'shiliao-modal' && window.SHILIAO_UI) {
           if (window.SHILIAO_UI.back && window.SHILIAO_UI.back()) return;
@@ -1253,7 +1316,7 @@ SOFTWARE.</pre>
       const h = +el.dataset.hour;
       S.hours[h] = !S.hours[h];
       save(); renderSettings();
-      if (isNative()) Notify.reschedule().then(r => console.log('[notify] rescheduled', r.count)).catch(console.warn);
+      if (isNative()) Notify.rescheduleSoon();
       return;
     }
     if (el.dataset.lesson) return openLesson(el.dataset.lesson);
@@ -1359,7 +1422,7 @@ SOFTWARE.</pre>
         save(); renderSettings();
         if (isNative()) {
           const r = await Notify.reschedule();
-          const exact = await Notify.exactStatus();
+          const exact = isIOS() ? 'granted' : await Notify.exactStatus();
           pageToast('提醒已更新', r.count
             ? `已排程 ${r.count} 条` + (exact === 'granted' ? '' : '（精确提醒未开启，锁屏可能延迟）')
             : '已全部关闭');
@@ -1392,6 +1455,7 @@ SOFTWARE.</pre>
       }
       case 'exact': {
         if (!isNative()) return pageToast('网页版', '浏览器不需要精确提醒设置');
+        if (isIOS()) return pageToast('iOS 无需设置', '系统会在设定时刻直接发送本地通知');
         try {
           const opened = await Notify.openExactSetting();
           pageToast(opened ? '已打开系统设置' : '无法打开设置', opened ? '「闹钟和提醒」里关闭后再回到应用即可' : '请到系统设置 → 应用 → 特殊权限 → 闹钟和提醒');
@@ -1399,6 +1463,18 @@ SOFTWARE.</pre>
           setTimeout(() => renderSettings(), 800);
         } catch (e) {
           pageToast('无法打开设置', '请到系统设置 → 应用 → 特殊权限 → 闹钟和提醒');
+        }
+        return;
+      }
+      case 'autostart': {
+        if (!isNative() || isIOS()) return pageToast('无需设置', '当前平台不需要自启动设置');
+        const p = window.Capacitor.Plugins.AppSettings;
+        if (!p || !p.open) return pageToast('请手动设置', '系统设置 → 应用 → 循经识穴 → 省电策略');
+        try {
+          await p.open({ page: 'autostart' });
+          pageToast('已打开设置', '允许「自启动」，并把省电策略改为「无限制」');
+        } catch (e) {
+          pageToast('请手动设置', '系统设置 → 应用 → 循经识穴 → 省电策略');
         }
         return;
       }
@@ -1412,7 +1488,7 @@ SOFTWARE.</pre>
       case 'resched': {
         if (!isNative()) return pageToast('网页版', '网页版无需排程，页面打开时会按时提醒');
         const r = await Notify.reschedule();
-        const exact = await Notify.exactStatus();
+        const exact = isIOS() ? 'granted' : await Notify.exactStatus();
         pageToast('已重建定时', `共 ${r.count} 条` + (exact === 'granted' ? '' : '；精确提醒未开启，锁屏可能延迟'));
         renderSettings();
         return;
@@ -1450,9 +1526,31 @@ SOFTWARE.</pre>
     } catch (e) { /* 忽略损坏的缓存 */ }
   }
 
+  /* iOS 没有 MainActivity 注入 --app-*，用 env(safe-area-inset-*) 实测一次写进同一套变量，
+     否则 data-native 下 .shell-head 会忽略刘海/灵动岛高度。安卓仍以原生注入值为准。 */
+  function measureSafeAreaInsets() {
+    if (!isNative()) return;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;'
+      + 'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+    document.body.appendChild(probe);
+    const cs = getComputedStyle(probe);
+    const i = {
+      top: parseFloat(cs.paddingTop) || 0,
+      right: parseFloat(cs.paddingRight) || 0,
+      bottom: parseFloat(cs.paddingBottom) || 0,
+      left: parseFloat(cs.paddingLeft) || 0
+    };
+    probe.remove();
+    const s = document.documentElement.style;
+    ['top', 'bottom', 'left', 'right'].forEach(k => s.setProperty('--app-' + k, i[k] + 'px'));
+    try { localStorage.setItem('xwb.app.insets', JSON.stringify(i)); } catch (e) { /* 忽略 */ }
+  }
+
   function boot() {
     document.documentElement.setAttribute('data-native', isNative() ? '1' : '0');
     applyStoredInsets();
+    if (isIOS()) measureSafeAreaInsets();
     let consented = false;
     try { consented = localStorage.getItem(CONSENT_KEY) === '1'; } catch (e) { /* 隐私模式 */ }
     if (!consented) { showConsent(); return; }
@@ -1518,7 +1616,10 @@ SOFTWARE.</pre>
         + ' vw=' + innerWidth + ' dpr=' + devicePixelRatio);
     }, 1500);
     window.addEventListener('resize', measureNav);
-    window.addEventListener('orientationchange', () => setTimeout(measureNav, 250));
+    window.addEventListener('orientationchange', () => setTimeout(() => {
+      if (isIOS()) measureSafeAreaInsets();
+      measureNav();
+    }, 250));
     if (window.ResizeObserver && nav) new ResizeObserver(measureNav).observe(nav);
 
     if (!isNative()) return;
@@ -1545,9 +1646,33 @@ SOFTWARE.</pre>
     // 点通知进入 App：学习 → 课程，节气 / 时辰 → 首页
     if (LocalNotifications) {
       LocalNotifications.addListener('localNotificationActionPerformed', ev => {
-        const id = (ev && ev.notification && ev.notification.channelId) || '';
-        if (id.indexOf('study') === 0) openLesson(C.lessonForDate(new Date()).id);
+        const n = (ev && ev.notification) || {};
+        // iOS 的通知对象没有 channelId，用排程 id 段兜底（900–999 为每日一课）
+        const nid = +n.id;
+        const study = String(n.channelId || '').indexOf('study') === 0 || (nid >= 900 && nid < 1000);
+        if (study) openLesson(C.lessonForDate(new Date()).id);
         else openShell('home');
+        // 一次性通知点掉一条少一条，顺手补满后续排程（iOS 64 条上限下尤其必要）
+        Notify.reschedule().then(r => console.log('[notify] topped up', r.count)).catch(() => {});
+      });
+    }
+    // 回到前台续排：距上次重建超过 12 小时，或系统把闹钟清空了（待发 0 条）就重建。
+    // iOS 靠它把学习/节气通知补回 64 条额度内，安卓靠它把 14 天窗口往后滚；
+    // 「待发 0 条」还能兜住强制停止 / 系统清理后闹钟全丢的情况，这是到点不提醒的常见来源。
+    if (App && App.addListener) {
+      App.addListener('appStateChange', st => {
+        if (!st || !st.isActive || !S.notify.enabled) return;
+        const anyOn = (S.notify.shichen && A.REMIND_HOURS.some(h => S.hours[h]))
+          || S.notify.term || S.notify.study;
+        if (!anyOn) return;
+        let built = 0;
+        try { built = +(localStorage.getItem('xwb.notify.builtAt') || 0); } catch (e) { /* 忽略 */ }
+        const stale = Date.now() - built > 12 * 3600 * 1000;
+        Notify.pendingCount().then(n => {
+          // n = -1 表示读不到，此时只按时间判断
+          if (!stale && n !== 0) return;
+          Notify.reschedule().then(r => console.log('[notify] refreshed', r.count)).catch(() => {});
+        });
       });
     }
     if (App && App.addListener) {
@@ -1563,6 +1688,11 @@ SOFTWARE.</pre>
 
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    const rm = $('reflex-modal');
+    if (rm && !rm.hidden) {
+      if (window.REFLEX_UI) window.REFLEX_UI.close();
+      return;
+    }
     const dm = $('daoyin-modal');
     if (dm && !dm.hidden) { closeDaoyin(); return; }
     closeKnMenus();

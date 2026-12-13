@@ -36,6 +36,15 @@ Thumbs.db
 # Linux deb 构建缓存
 .build/
 
+# iOS 构建产物
+*.ipa
+app/ios/App/build/
+app/ios/App/Pods/
+
 # Python 缓存
 __pycache__/
 *.pyc
+
+# 皮肤修复过程中的截图 / QA 快照 / 中间模型（不入库）
+tools/_*
+tools/*.glb

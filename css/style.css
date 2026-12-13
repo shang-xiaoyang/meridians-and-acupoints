@@ -722,6 +722,18 @@ html[data-native="1"] .topbar::before{ height: var(--app-top, 0px); }
   backdrop-filter: blur(8px);
 }
 
+/* 3D 足底贴了反射区覆盖层时的说明（只在相机低于脚底时显示） */
+.sole-note{
+  position: absolute; left: 50%; bottom: 54px; transform: translateX(-50%);
+  z-index: 10; pointer-events: none; white-space: nowrap;
+  padding: 5px 12px; border-radius: 20px;
+  font-size: 10.5px; letter-spacing: .5px; color: var(--txt-dim);
+  background: rgba(var(--glass-rgb),0.82);
+  border: 1px solid var(--stroke);
+  backdrop-filter: blur(8px);
+}
+.sole-note[hidden]{ display: none; }
+
 /* 脏腑配色图例 */
 .layer-legend{
   position: absolute; left: 16px; bottom: 16px; z-index: 10;
@@ -1673,6 +1685,7 @@ html[data-native="1"] .app.immersive .stage{
   .tool{ height: 32px; }
   .zoom-group{ margin-left: 0; }
   .hint{ bottom: 10px; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; padding-top: 6px; padding-bottom: 6px; }
+  .sole-note{ bottom: 46px; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; font-size: 10px; padding: 4px 10px; }
 }
 
 /* 平板竖屏（701–900px）：顶栏保持单行，搜索框不独占一行 */
