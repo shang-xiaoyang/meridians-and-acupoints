@@ -86,6 +86,10 @@
         <span class="kn-ico shiliao">食</span>
         <span class="kn-txt"><b>食疗</b><em>四季 · 做法</em></span>
       </button>
+      <button class="kn-card emotion" data-kn="emotion" type="button">
+        <span class="kn-ico emotion">情</span>
+        <span class="kn-txt"><b>情志</b><em>七情 · 调神</em></span>
+      </button>
     </nav>
 
     <div class="panel-head">
@@ -341,6 +345,7 @@
           <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
           <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
           <button class="kn-item" data-kn="shiliao">食疗 · 四季食养</button>
+          <button class="kn-item" data-kn="emotion">情志 · 七情调摄</button>
         </div>
       </div>
       <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
@@ -400,6 +405,7 @@
           <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
           <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
           <button class="kn-item" data-kn="shiliao">食疗 · 四季食养</button>
+          <button class="kn-item" data-kn="emotion">情志 · 七情调摄</button>
         </div>
       </div>
       <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
@@ -491,6 +497,7 @@
           <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
           <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
           <button class="kn-item" data-kn="shiliao">食疗 · 四季食养</button>
+          <button class="kn-item" data-kn="emotion">情志 · 七情调摄</button>
         </div>
       </div>
       <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
@@ -534,6 +541,7 @@
           <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
           <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
           <button class="kn-item" data-kn="shiliao">食疗 · 四季食养</button>
+          <button class="kn-item" data-kn="emotion">情志 · 七情调摄</button>
         </div>
       </div>
       <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
@@ -555,6 +563,46 @@
       <section class="wx-pane" id="shiliao-recipes" hidden></section>
       <section class="wx-pane" id="shiliao-principles" hidden></section>
       <section class="wx-pane" id="shiliao-detail" hidden></section>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 情志 · 七情调摄 ========== -->
+<div class="wx-modal emotion-modal" id="emotion-modal" hidden>
+  <div class="wx-card emotion-card" role="dialog" aria-modal="true" aria-label="情志 · 七情调摄">
+    <div class="kn-bar">
+      <button class="kn-back" data-kn-back="emotion" title="返回 3D 图谱">‹ 图谱</button>
+      <div class="kn-path"><span>知识</span><i>›</i><b>情志 · 七情调摄</b><i>›</i><em class="kn-current">身体信号速查</em></div>
+      <div class="kn-switch-wrap">
+        <button class="kn-switch" data-kn-menu aria-haspopup="menu" aria-expanded="false">切换 ▾</button>
+        <div class="kn-menu kn-menu-sm" hidden role="menu">
+          <button class="kn-item" data-kn="pulse">脉诊 · 寸关尺</button>
+          <button class="kn-item" data-kn="classics">经典 · 内经与伤寒</button>
+          <button class="kn-item" data-kn="wuxing">五行 · 运气</button>
+          <button class="kn-item" data-kn="shiliao">食疗 · 四季食养</button>
+          <button class="kn-item" data-kn="emotion">情志 · 七情调摄</button>
+        </div>
+      </div>
+      <button class="kn-reset" data-kn-reset title="复位：回到本节第一页">⟲ 复位</button>
+    </div>
+    <header class="wx-head">
+      <div>
+        <h2>情志 · 七情调摄</h2>
+        <p>七情五脏 · 身体信号速查 · 情志相胜 · 四时调神（传统理论科普，仅供自我觉察参考，非诊疗建议）</p>
+      </div>
+      <button class="d-close" id="emotion-close" title="关闭">✕</button>
+    </header>
+    <nav class="wx-tabs" id="emotion-tabs" role="tablist">
+      <button class="wx-tab active" data-em-tab="body" role="tab" aria-selected="true">身体信号速查</button>
+      <button class="wx-tab" data-em-tab="seven" role="tab" aria-selected="false">七情详解</button>
+      <button class="wx-tab" data-em-tab="win" role="tab" aria-selected="false">情志相胜</button>
+      <button class="wx-tab" data-em-tab="season" role="tab" aria-selected="false">四时调神</button>
+    </nav>
+    <div class="wx-body">
+      <section class="wx-pane" id="emotion-body"></section>
+      <section class="wx-pane" id="emotion-seven" hidden></section>
+      <section class="wx-pane" id="emotion-win" hidden></section>
+      <section class="wx-pane" id="emotion-season" hidden></section>
     </div>
   </div>
 </div>
@@ -690,8 +738,10 @@
 <!-- 历法：二十四节气与时辰养生 -->
 <script src="js/almanac.js"></script>
 <!-- 食疗：四季食谱与食养原则 -->
-<script src="js/shiliao.js"></script>
-<!-- 学习课程与题库 -->
+  <script src="js/shiliao.js"></script>
+  <!-- 情志：七情五脏与身体信号速查 -->
+  <script src="js/emotion.js"></script>
+  <!-- 学习课程与题库 -->
 <script src="js/course-data.js"></script>
 <!-- 数据 -->
 <script src="js/data/meridians.js"></script>

@@ -14,7 +14,7 @@
   const C = window.COURSE;
   const DY = window.DAOYIN;
   /* 版本号：与 app/android/app/build.gradle 的 versionName 同步，发版时两处一起改 */
-  const APP_VERSION = '1.9';
+  const APP_VERSION = '1.9.1';
 
   const KEY = 'xwb.app.v1';
   const CONSENT_KEY = 'xwb_privacy_consent_v1';
@@ -392,11 +392,12 @@
   }
 
   /* ---------------- 知识弹层：统一开关 / 导航 ---------------- */
-  const KN_NAMES = { pulse: '脉诊', classics: '经典', wuxing: '五行', shiliao: '食疗' };
+  const KN_NAMES = { pulse: '脉诊', classics: '经典', wuxing: '五行', shiliao: '食疗', emotion: '情志' };
 
   function closeModalById(kind) {
     const id = kind === 'pulse' ? 'pulse-modal' : kind === 'pulse-wave' ? 'pulse-wave-modal'
       : kind === 'classics' ? 'classics-modal' : kind === 'shiliao' ? 'shiliao-modal'
+      : kind === 'emotion' ? 'emotion-modal'
       : kind === 'reflex' ? 'reflex-modal' : 'wx-modal';
     const m = $(id);
     if (m) m.hidden = true;
@@ -404,12 +405,13 @@
     if (kind === 'classics' && window.CLASSICS_UI) return window.CLASSICS_UI.close();
     if (kind === 'wuxing' && window.WUXING_UI) return window.WUXING_UI.close();
     if (kind === 'shiliao' && window.SHILIAO_UI) return window.SHILIAO_UI.close();
+    if (kind === 'emotion' && window.EMOTION_UI) return window.EMOTION_UI.close();
     if (kind === 'pulse-wave' && window.PULSE_UI) return window.PULSE_UI.closeWave();
     if (kind === 'reflex' && window.REFLEX_UI) return window.REFLEX_UI.close();
   }
 
   function closeKnowledgePanels() {
-    ['wx-modal', 'pulse-modal', 'pulse-wave-modal', 'classics-modal', 'shiliao-modal', 'reflex-modal'].forEach(id => {
+    ['wx-modal', 'pulse-modal', 'pulse-wave-modal', 'classics-modal', 'shiliao-modal', 'emotion-modal', 'reflex-modal'].forEach(id => {
       const m = $(id);
       if (!m || m.hidden) return;
       if (id === 'wx-modal') closeModalById('wuxing');
@@ -417,6 +419,7 @@
       else if (id === 'pulse-wave-modal') closeModalById('pulse-wave');
       else if (id === 'classics-modal') closeModalById('classics');
       else if (id === 'shiliao-modal') closeModalById('shiliao');
+      else if (id === 'emotion-modal') closeModalById('emotion');
       else if (id === 'reflex-modal') closeModalById('reflex');
       else m.hidden = true;
     });
@@ -456,6 +459,8 @@
       if (opts && opts.recipe) window.SHILIAO_UI.openRecipe(opts.recipe);
       else window.SHILIAO_UI.open(tab || 'now');
       ok = true;
+    } else if (kind === 'emotion' && window.EMOTION_UI) {
+      window.EMOTION_UI.open(tab || 'body'); ok = true;
     }
     if (ok) markKnowledge(kind);
     else pageToast('内容尚未就绪', '3D 与知识数据加载完成后再试一次');
@@ -467,6 +472,7 @@
     else if (modal.id === 'pulse-modal' && window.PULSE_UI && window.PULSE_UI.reset) window.PULSE_UI.reset();
     else if (modal.id === 'classics-modal' && window.CLASSICS_UI && window.CLASSICS_UI.reset) window.CLASSICS_UI.reset();
     else if (modal.id === 'shiliao-modal' && window.SHILIAO_UI && window.SHILIAO_UI.reset) window.SHILIAO_UI.reset();
+    else if (modal.id === 'emotion-modal' && window.EMOTION_UI && window.EMOTION_UI.reset) window.EMOTION_UI.reset();
   }
 
   /* ---------------- 从课程 / 知识页跳到 3D 后的返回入口 ---------------- */
@@ -590,6 +596,8 @@
     const seasonFoods = SL ? SL.forSeason(sum.season).slice(0, 3) : [];
     const dy = DY ? DY.forMeridian(sc.meridian) : null;
     const desk = DY ? DY.deskFor(now) : null;
+    const EM = window.EMOTION;
+    const emSeason = EM ? (EM.SEASONS.find(s => s.key === sum.season) || EM.SEASONS[0]) : null;
 
     const hosts = {
       'shichen-card': `
@@ -670,6 +678,21 @@
             `<button class="food-chip" data-act="recipe" data-recipe="${f.id}" type="button">${f.name}</button>`).join('')}</div>` : ''}` : ''}
           <p class="muted src">内容据《素问·四气调神大论》与通行养生资料整理；食谱为家常做法，学习参考，不构成诊疗建议</p>
         </div>`,
+      'emotion-card': emSeason ? `
+        <div class="home-block emotion-block" style="--mc:${seasonColor(sum.season)}">
+          <div class="block-head">
+            <h3>情志 · ${emSeason.key}季调神</h3>
+            <span class="pill">${emSeason.el} · ${emSeason.zang} · 宜防${emSeason.emo}</span>
+          </div>
+          <p class="block-tip">${emSeason.tip}</p>
+          <blockquote>${emSeason.quote}</blockquote>
+          <ul class="act-list">${emSeason.acts.slice(0, 2).map(a => `<li>${a}</li>`).join('')}</ul>
+          <div class="block-actions">
+            <button class="btn btn-primary" data-act="emotion" data-tab="season">情志调摄 · 哪里难受查情绪</button>
+            ${emSeason.points && emSeason.points[0] ? `<button class="btn" data-act="point" data-code="${emSeason.points[0]}">按揉${pointName(emSeason.points[0])}</button>` : ''}
+            <span class="muted">传统理论科普，仅供自我觉察参考</span>
+          </div>
+        </div>` : '',
       'kaixue-card': nz ? `
         <div class="home-block">
           <div class="block-head"><h3>今日开穴 · 纳子法</h3><span class="pill">虚补母 · 实泻子</span></div>
@@ -1240,11 +1263,12 @@ SOFTWARE.</pre>
       if (window.PULSE_UI) window.PULSE_UI.closeWave();
       return;
     }
-    for (const id of ['wx-modal', 'pulse-modal', 'classics-modal', 'shiliao-modal', 'reflex-modal']) {
+    for (const id of ['wx-modal', 'pulse-modal', 'classics-modal', 'shiliao-modal', 'emotion-modal', 'reflex-modal']) {
       const m = $(id);
       if (m && !m.hidden) {
         if (id === 'classics-modal' && window.CLASSICS_UI) return window.CLASSICS_UI.close();
         if (id === 'pulse-modal' && window.PULSE_UI) return window.PULSE_UI.close();
+        if (id === 'emotion-modal' && window.EMOTION_UI) return window.EMOTION_UI.close();
         if (id === 'reflex-modal' && window.REFLEX_UI) return window.REFLEX_UI.close();
         // 食疗：食谱详情先退回列表，再关面板
         if (id === 'shiliao-modal' && window.SHILIAO_UI) {
@@ -1429,6 +1453,7 @@ SOFTWARE.</pre>
       case 'daoyin': return openDaoyin(el.dataset.tab);
       case 'daoyin-close': return closeDaoyin();
       case 'shiliao': return openKnowledge('shiliao');
+      case 'emotion': return openKnowledge('emotion', el.dataset.tab || 'body');
       case 'recipe': return openKnowledge('shiliao', 'recipes', { recipe: el.dataset.recipe });
       case 'course': return openLesson(C.lessonForDate(new Date()).id);
       case 'course-back': courseMode = 'list'; return renderCourse();
