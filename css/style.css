@@ -1044,9 +1044,22 @@ html[data-native="1"] .topbar::before{ height: var(--app-top, 0px); }
 .wx-modal{
   position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 80;
   display: flex; align-items: center; justify-content: center;
-  padding: 22px;
+  /* 弹层铺满视口，顶部必须避开状态栏 / 挖孔，否则「‹ 图谱 / 切换 / 复位」会被状态栏压住 */
+  padding:
+    calc(22px + env(safe-area-inset-top, 0px))
+    calc(22px + env(safe-area-inset-right, 0px))
+    calc(22px + env(safe-area-inset-bottom, 0px))
+    calc(22px + env(safe-area-inset-left, 0px));
   background: rgba(var(--glass-rgb),0.66);
   backdrop-filter: blur(7px);
+}
+/* 安卓 APP 内只用原生注入的 --app-*，不叠加 env（避免状态栏高度算两遍） */
+html[data-native="1"] .wx-modal{
+  padding:
+    calc(22px + var(--app-top, 0px))
+    calc(22px + var(--app-right, 0px))
+    calc(22px + var(--app-bottom, 0px))
+    calc(22px + var(--app-left, 0px));
 }
 .wx-card{
   width: min(780px, 100%); max-height: 88vh;
@@ -1182,9 +1195,24 @@ html[data-native="1"] .topbar::before{ height: var(--app-top, 0px); }
 .demo-info b{ color: var(--accent); }
 
 @media (max-width: 900px){
-  /* 底部 Tab 常驻且层级高于弹层：弹层底部要避开它，否则最后一个按钮会被 Tab 压住 */
-  .wx-modal{ padding: 10px 10px calc(10px + var(--tab-h, 0px)); align-items: flex-end; }
-  .wx-card{ max-height: calc(100vh - var(--tab-h, 0px) - 20px); border-radius: 16px; }
+  /* 底部 Tab 常驻且层级高于弹层：弹层底部要避开它，否则最后一个按钮会被 Tab 压住；
+     顶部同时避开状态栏 / 挖孔，卡片靠剩余空间自适应高度 */
+  .wx-modal{
+    padding:
+      calc(10px + env(safe-area-inset-top, 0px))
+      calc(10px + env(safe-area-inset-right, 0px))
+      calc(10px + var(--tab-h, 0px))
+      calc(10px + env(safe-area-inset-left, 0px));
+    align-items: flex-end;
+  }
+  html[data-native="1"] .wx-modal{
+    padding:
+      calc(10px + var(--app-top, 0px))
+      calc(10px + var(--app-right, 0px))
+      calc(10px + var(--tab-h, 0px))
+      calc(10px + var(--app-left, 0px));
+  }
+  .wx-card{ max-height: 100%; border-radius: 16px; }
   .wx-head{ padding: 16px 16px 10px; }
   .wx-tabs{ padding: 0 16px 10px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .wx-tabs::-webkit-scrollbar{ display: none; }
@@ -1625,7 +1653,7 @@ html[data-native="1"] .topbar::before{ height: var(--app-top, 0px); }
 
 @media (max-width: 860px){
   .pulse-hands, .pulse-steps, .pulse-grid{ grid-template-columns: 1fr; }
-  .pulse-card{ max-height: calc(100vh - var(--tab-h, 0px) - 20px); }
+  .pulse-card{ max-height: 100%; }
   .pulse-kv{ grid-template-columns: 64px 1fr; }
 }
 
@@ -1878,7 +1906,7 @@ html[data-native="1"] .app.immersive .stage{
 }
 
 @media (max-width: 860px){
-  .classics-card{ max-height: calc(100vh - var(--tab-h, 0px) - 20px); }
+  .classics-card{ max-height: 100%; }
   .season-grid, .officials-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .six-flow{ flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
   .six-flow::-webkit-scrollbar{ display: none; }
@@ -2921,7 +2949,7 @@ body.consent-lock{ overflow: hidden; }
 /* 食疗面板在手机端要给常驻底部 Tab 让位：卡片整体上移，正文最后一段不被 Tab 盖住 */
 @media (max-width: 900px){
   .shiliao-modal{ padding-bottom: calc(var(--tab-h, 0px) + 12px); }
-  .shiliao-card{ max-height: calc(100dvh - var(--tab-h, 0px) - 20px); }
+  .shiliao-card{ max-height: 100%; }
 }
 
 /* 食谱类型筛选：与季节筛选叠成两行，数量为 0 的类型置灰 */

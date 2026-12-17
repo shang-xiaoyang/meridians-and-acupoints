@@ -14,7 +14,7 @@
   const C = window.COURSE;
   const DY = window.DAOYIN;
   /* 版本号：与 app/android/app/build.gradle 的 versionName 同步，发版时两处一起改 */
-  const APP_VERSION = '1.9.1';
+  const APP_VERSION = '1.9.2';
 
   const KEY = 'xwb.app.v1';
   const CONSENT_KEY = 'xwb_privacy_consent_v1';
