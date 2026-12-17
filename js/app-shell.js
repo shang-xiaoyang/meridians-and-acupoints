@@ -1099,6 +1099,38 @@ SOFTWARE.</pre>
     }
   }
 
+  /* ---------------- 设置弹层 ----------------
+     底栏不再放「设置」：顶栏 / 首页标题栏的齿轮打开弹层。
+     复用 #pane-settings：打开时把它挂进弹层，关闭时放回外壳滚动区，
+     这样所有 data-act / id 引用（权限状态、诊断复制等）都不用改。 */
+  function openSettings() {
+    const modal = $('settings-modal');
+    const mount = $('settings-mount');
+    const pane = $('pane-settings');
+    if (!modal || !mount || !pane) return;
+    renderSettings();
+    pane.hidden = false;
+    mount.appendChild(pane);
+    modal.hidden = false;
+    // 只复位弹层自己的滚动；不清底层首页 / 课程滚动位置，关闭设置后能回到原处
+    mount.scrollTop = 0;
+  }
+  function closeSettings() {
+    const modal = $('settings-modal');
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    const pane = $('pane-settings');
+    const scroll = $('shell-scroll');
+    if (pane && scroll) {
+      scroll.appendChild(pane);
+      pane.hidden = true;
+    }
+  }
+  function settingsOpen() {
+    const modal = $('settings-modal');
+    return !!(modal && !modal.hidden);
+  }
+
   /* 调试：把关键操作与网页报错写进 localStorage（xwb.debug），
      手机上可用「设置 → 关于 → 复制诊断信息」取出，不依赖 logcat */
   const DBG = [];
@@ -1130,6 +1162,7 @@ SOFTWARE.</pre>
     renderHome();
   }
   function openShell(tab) {
+    closeSettings();   // 设置弹层与外壳不叠：切 Tab 先收弹层
     // 图谱 Tab：先收起任何知识弹层；已经停留在图谱时保留「返回课程」入口
     if (tab === 'atlas') {
       closeKnowledgePanels();
@@ -1157,6 +1190,7 @@ SOFTWARE.</pre>
     $('shell-scroll').scrollTop = 0;
   }
   function closeShell() {
+    closeSettings();
     // 外壳与知识弹层不能叠着：切回图谱时一并收起
     closeKnowledgePanels();
     $('shell-view').hidden = true;
@@ -1177,6 +1211,11 @@ SOFTWARE.</pre>
   /* 安卓返回键：优先关弹层 → 再退回图谱 → 最后才允许退出应用 */
   let lastBackAt = 0;
   function handleBack() {
+    // 设置弹层在最上层：返回键先关它
+    if (settingsOpen()) {
+      closeSettings();
+      return;
+    }
     // 知识下拉菜单展开时，返回键先收起菜单
     if ([...document.querySelectorAll('.kn-menu')].some(m => !m.hidden)) {
       closeKnMenus();
@@ -1215,6 +1254,11 @@ SOFTWARE.</pre>
         // 五行面板同时停止「运行演示」等状态，统一走关闭函数
         if (id === 'wx-modal') { $('wx-close').click(); return; }
       }
+    }
+    // 全屏经脉下拉：返回键先收面板，再退出全屏
+    if (window.__acu && window.__acu.immMenuOpen && window.__acu.immMenuOpen()) {
+      window.__acu.closeImmMenu();
+      return;
     }
     if (document.querySelector('.app.immersive') && window.__acu && window.__acu.immersive) {
       window.__acu.immersive(false);
@@ -1322,6 +1366,8 @@ SOFTWARE.</pre>
     if (el.dataset.lesson) return openLesson(el.dataset.lesson);
 
     switch (act) {
+      case 'open-settings': return openSettings();
+      case 'close-settings': return closeSettings();
       case 'diag': {
         const txt = DBG.join('\n') || '（无记录）';
         let copied = false;
@@ -1688,6 +1734,7 @@ SOFTWARE.</pre>
 
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (settingsOpen()) { closeSettings(); return; }
     const rm = $('reflex-modal');
     if (rm && !rm.hidden) {
       if (window.REFLEX_UI) window.REFLEX_UI.close();
@@ -1697,6 +1744,14 @@ SOFTWARE.</pre>
     if (dm && !dm.hidden) { closeDaoyin(); return; }
     closeKnMenus();
   });
+
+  /* 设置弹层：点遮罩关闭 */
+  const settingsModal = $('settings-modal');
+  if (settingsModal) {
+    settingsModal.addEventListener('click', e => {
+      if (e.target === settingsModal) closeSettings();
+    });
+  }
 
   bindDaoyin();
 

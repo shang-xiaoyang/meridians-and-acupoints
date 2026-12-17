@@ -497,8 +497,7 @@
         <span id="pw-pos-type-label">${cur ? cur + '脉' : '选择脉象'}</span>
         <span class="pw-select-caret" aria-hidden="true">▾</span>
       </button>
-      <button class="pw-apply-all" data-apply-all title="把本部脉象应用到六部">六部同用</button>
-      <button class="pw-apply-all" data-demo-six title="载入一组六部不同的教学示例">示例</button>
+      <button class="pw-apply-all" data-demo-six title="载入一组六部各不相同的教学示例，方便对照波形">示例对比</button>
     </div>
     <div class="pw-select-menu" id="pw-pos-menu" role="listbox" aria-label="脉象选择" hidden>${typeMenu(cur)}</div>`;
   }
@@ -561,7 +560,7 @@
     let warn = '';
     if (dups.length) {
       const same = lanes.filter(x => dups.includes(x.name)).map(x => x.spot).join('、');
-      warn = `${same} 同为${dups.join('、')}脉，波形会相同；改其中一部或点「示例」即可对比。`;
+      warn = `${same} 同为${dups.join('、')}脉，波形会相同；改其中一部或点「示例对比」即可对比。`;
     }
     host.innerHTML = `当前${p.hand}手三部：<b>${text}</b>${warn ? `<em>${warn}</em>` : ''}`;
   }
@@ -621,16 +620,6 @@
     if (!PULSES.some(p => p.n === name)) return;
     PW.types[PW.pos] = name;
     applyEffectivePulse();
-    updateCellTypes();
-    updateWavePosUI();
-    drawWave();
-  }
-
-  function applyAllTypes() {
-    setPickerOpen(false);
-    const name = PW.types[PW.pos];
-    if (!name) return;
-    POSITIONS.forEach(p => { PW.types[p.key] = name; });
     updateCellTypes();
     updateWavePosUI();
     drawWave();
@@ -941,8 +930,7 @@
             setPickerOpen(false);
             return;
           }
-          if (e.target.closest('[data-apply-all]')) applyAllTypes();
-          else if (e.target.closest('[data-demo-six]')) applyDemoTypes();
+          if (e.target.closest('[data-demo-six]')) applyDemoTypes();
         });
       }
       // 点下拉菜单以外的地方收起；菜单是触发器下面的独立面板，两个都要排除

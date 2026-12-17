@@ -558,38 +558,75 @@
   }
 
   /* ---------- 奇穴贴皮：把坐标吸附到最近的皮肤顶点 ---------- */
-  let skinVerts = null;
+  // 皮肤约 2.6 万顶点：存成扁平 Float32Array（x,y,z 连续排列），
+  // 取景遮挡检测每跳转一次要扫多遍，避免几万次对象解引用
+  let skinPos = null;
+  let skinNorm = null;
+  let skinCount = 0;
 
   function collectSkinVerts() {
-    if (skinVerts || !skinRoot) return;
-    skinVerts = [];
+    if (skinPos || !skinRoot) return;
+    const pos = [], norm = [];
+    let hasNorm = true;
     skinRoot.updateMatrixWorld(true);
     const v = new THREE.Vector3();
+    const n = new THREE.Vector3();
     skinRoot.traverse(o => {
       if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
-      const pos = o.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
-        skinVerts.push(v.clone());
+      const pa = o.geometry.attributes.position;
+      const na = o.geometry.attributes.normal;
+      if (!na) hasNorm = false;
+      const nm = na ? new THREE.Matrix3().getNormalMatrix(o.matrixWorld) : null;
+      for (let i = 0; i < pa.count; i++) {
+        v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
+        pos.push(v.x, v.y, v.z);
+        if (na) {
+          n.fromBufferAttribute(na, i).applyMatrix3(nm).normalize();
+          norm.push(n.x, n.y, n.z);
+        } else {
+          norm.push(0, 0, 0);
+        }
       }
     });
+    skinPos = new Float32Array(pos);
+    skinCount = pos.length / 3;
+    skinNorm = hasNorm && norm.length === pos.length ? new Float32Array(norm) : null;
   }
 
   function nearestSkin(p) {
-    if (!skinVerts || !skinVerts.length) return null;
-    let best = null, bd = Infinity;
+    if (!skinPos || !skinCount) return null;
+    let bd = Infinity, bi = -1;
     const x = p[0], y = p[1], z = p[2];
-    for (let i = 0; i < skinVerts.length; i++) {
-      const v = skinVerts[i];
-      const dx = v.x - x, dy = v.y - y, dz = v.z - z;
+    for (let i = 0, k = 0; i < skinCount; i++, k += 3) {
+      const dx = skinPos[k] - x, dy = skinPos[k + 1] - y, dz = skinPos[k + 2] - z;
       const d = dx * dx + dy * dy + dz * dz;
-      if (d < bd) { bd = d; best = v; }
+      if (d < bd) { bd = d; bi = i; }
     }
-    return best;
+    if (bi < 0) return null;
+    const k = bi * 3;
+    return new THREE.Vector3(skinPos[k], skinPos[k + 1], skinPos[k + 2]);
+  }
+
+  /* 目标附近的皮肤外法线：决定镜头从哪一侧看过去才是「正对」这个点 */
+  function nearestSkinNormal(target) {
+    if (!skinPos || !skinCount || !skinNorm) return null;
+    let bd = Infinity, bi = -1;
+    const tx = target.x, ty = target.y, tz = target.z;
+    for (let i = 0, k = 0; i < skinCount; i++, k += 3) {
+      const dx = skinPos[k] - tx, dy = skinPos[k + 1] - ty, dz = skinPos[k + 2] - tz;
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d < bd) { bd = d; bi = i; }
+    }
+    if (bi < 0) return null;
+    const k = bi * 3;
+    const nx = skinNorm[k], ny = skinNorm[k + 1], nz = skinNorm[k + 2];
+    const n2 = nx * nx + ny * ny + nz * nz;
+    // 没有法线的网格在 skinNorm 中留 0 向量，这里回退到按身体方位取景
+    return n2 > 1e-8 ? new THREE.Vector3(nx / Math.sqrt(n2), ny / Math.sqrt(n2), nz / Math.sqrt(n2)) : null;
   }
 
   function snapExtraPoints() {
-    if (!skinVerts) return;
+    if (!skinPos) return;
     acuPoints.forEach(ap => {
       if (ap.meridian !== 'EX') return;
       const v = nearestSkin(ap.pos);
@@ -655,6 +692,9 @@
       focusPoint: jumpToPoint,
       showPulse,
       immersive: on => setImmersive(on),
+      // 全屏经脉下拉（返回键 / Esc 逐层收起时用）
+      immMenuOpen,
+      closeImmMenu: () => setImmMenu(false),
       // 演示进行中（返回键 / 徽标「返回五行」用）
       demoActive: () => !!DEMO.mode,
       stopDemo,
@@ -784,11 +824,49 @@
     return out.normalize();
   }
 
+  /* 仅按身体方位取景时，手腕内侧 / 手心 / 腋下等点会被肢体本身挡住：
+     沿目标周围试几条视线，选第一条不被皮肤遮挡、且最接近原方位的机位。 */
+  function viewClear(target, dir, dist) {
+    if (!skinPos || !skinCount) return true;
+    // 用皮肤顶点做遮挡判断：比整张皮肤逐三角求交快一个数量级，
+    // 顶点间距约 5–8mm，12mm 的横向容差足够挡住手臂/躯干。
+    const cx = target.x + dir.x * dist, cy = target.y + dir.y * dist, cz = target.z + dir.z * dist;
+    const ax = target.x - cx, ay = target.y - cy, az = target.z - cz;
+    const len = Math.hypot(ax, ay, az) || 1;
+    const ux = ax / len, uy = ay / len, uz = az / len;
+    const tMin = dist * 0.08, tMax = dist * 0.92;
+    const m2 = 12 * 12;
+    for (let i = 0, k = 0; i < skinCount; i++, k += 3) {
+      const dx = skinPos[k] - cx, dy = skinPos[k + 1] - cy, dz = skinPos[k + 2] - cz;
+      const t = dx * ux + dy * uy + dz * uz;
+      if (t < tMin || t > tMax) continue;
+      const px = dx - ux * t, py = dy - uy * t, pz = dz - uz * t;
+      if (px * px + py * py + pz * pz < m2) return false;
+    }
+    return true;
+  }
+  function visibleViewDir(target, dist) {
+    // 优先正对穴位所在皮肤表面（外法线方向），避免只看到手腕/胳膊的侧缘
+    const base = nearestSkinNormal(target) || viewDirFor(target);
+    const baseAz = Math.atan2(base.x, base.z);
+    const elev = Math.max(-0.8, Math.min(0.85, base.y));
+    const elevs = [elev, Math.max(-0.8, Math.min(0.85, elev + 0.25))];
+    const offsets = [0, 22, -22, 45, -45, 68, -68, 90, -90, 112, -112, 135, -135, 158, -158, 180];
+    for (const el of elevs) {
+      for (const off of offsets) {
+        const a = baseAz + off * Math.PI / 180;
+        const dir = new THREE.Vector3(Math.sin(a), el, Math.cos(a)).normalize();
+        if (viewClear(target, dir, dist)) return dir;
+      }
+    }
+    return base;
+  }
+
   function focusCode(code) {
     const list = markersByCode.get(code);
     if (!list || !list.length) return;
     const target = list[0].position.clone();
-    const dir = viewDirFor(target);
+    const dir = visibleViewDir(target, 430);
     const pos = target.clone().add(dir.multiplyScalar(430));
     flyTo([pos.x, pos.y, pos.z], [target.x, target.y, target.z], 780);
     badge.textContent = list[0].userData.ap.name_zh;
@@ -823,7 +901,7 @@
     selectPoint(code, { focus: false });
     suppressDetailScroll = false;
     const target = list[0].position.clone();
-    const dir = viewDirFor(target);
+    const dir = visibleViewDir(target, 320);
     const pos = target.clone().add(dir.multiplyScalar(320));
     flyTo([pos.x, pos.y, pos.z], [target.x, target.y, target.z], 780);
     badge.textContent = list[0].userData.ap.name_zh;
@@ -2267,6 +2345,57 @@
 
   function setText(id, t) { const el = document.getElementById(id); if (el) el.textContent = t; }
 
+  /* 全屏经脉下拉：直接浮在工具条「经脉」按钮下方，复用侧栏下拉的紧凑行样式 */
+  function positionImmMenu() {
+    const btn = document.getElementById('btn-imm-meridian');
+    const menu = document.getElementById('imm-menu');
+    if (!btn || !menu) return;
+    const r = btn.getBoundingClientRect();
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const w = Math.min(300, vw - 16);
+    const left = Math.max(8, Math.min(r.left, vw - w - 8));
+    const top = Math.round(r.bottom + 6);
+    menu.style.width = w + 'px';
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    menu.style.maxHeight = Math.max(140, Math.min(352, vh - top - 12)) + 'px';
+  }
+  /* 侧栏经脉下拉的收起逻辑：aria / 触发器状态一起复位，避免只藏面板留下「已展开」样式 */
+  function closeSideMenu() {
+    const pm = document.getElementById('m-menu');
+    if (!pm) return;
+    pm.hidden = true;
+    const pt = document.getElementById('m-trigger');
+    const pp = document.getElementById('m-picker');
+    if (pt) pt.setAttribute('aria-expanded', 'false');
+    if (pp) pp.classList.remove('open');
+  }
+  function setImmMenu(open) {
+    const menu = document.getElementById('imm-menu');
+    const btn = document.getElementById('btn-imm-meridian');
+    const app = document.querySelector('.app');
+    const on = !!open && !!(app && app.classList.contains('immersive'));
+    if (!menu) return;
+    if (on) {
+      closeSideMenu();                   // 侧栏下拉与全屏下拉不同时出现
+      positionImmMenu();
+      menu.hidden = false;
+      syncMeridianPicker();
+      const act = menu.querySelector('.m-opt.active');
+      if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+    } else {
+      menu.hidden = true;
+    }
+    if (btn) {
+      btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      btn.classList.toggle('on', on);
+    }
+  }
+  function immMenuOpen() {
+    const menu = document.getElementById('imm-menu');
+    return !!(menu && !menu.hidden);
+  }
+
   /* 3D 全屏：手机竖屏时隐藏侧栏与详情，只保留人体与工具条 */
   function setImmersive(on) {
     const app = document.querySelector('.app');
@@ -2274,6 +2403,13 @@
     if (on) window.scrollTo(0, 0);   // 全屏是 fixed 层：先回到顶部，避免页面停留在详情区
     app.classList.toggle('immersive', on);
     document.body.classList.toggle('immersive-lock', on);
+    // 进出全屏都把侧栏下拉收起，避免退出后弹层还挂在半空
+    closeSideMenu();
+    if (!on) setImmMenu(false);
+    else {
+      const tb = document.querySelector('.stage-toolbar');
+      if (tb) tb.scrollLeft = 0;     // 「经脉」入口在工具条最左侧，进入全屏先归位
+    }
     const btn = document.getElementById('btn-immersive');
     if (btn) {
       btn.classList.toggle('on', on);
@@ -2426,7 +2562,10 @@
         <span class="m-count">${m.count}</span>
       </div>`).join('');
     wrap.querySelectorAll('.m-item').forEach(el => {
-      el.addEventListener('click', () => selectMeridian(el.dataset.id));
+      el.addEventListener('click', () => {
+        selectMeridian(el.dataset.id);
+        setImmMenu(false);   // 全屏下拉打开时，选完经脉就收起，马上能看到人体
+      });
     });
     buildMeridianSelect();
     setText('meridian-count', '14 经 + 2 奇穴');
@@ -2458,6 +2597,8 @@
       });
     });
     menu.innerHTML = html;
+    const immMenu = document.getElementById('imm-menu');
+    if (immMenu) immMenu.innerHTML = html;
 
     const isOpen = () => !menu.hidden;
     function openMenu() {
@@ -2478,25 +2619,35 @@
       e.stopPropagation();
       if (isOpen()) closeMenu(); else openMenu();
     });
-    menu.addEventListener('click', e => {
+    const pick = e => {
       const btn = e.target.closest('.m-opt');
       if (!btn) return;
       e.stopPropagation();
       closeMenu();
+      setImmMenu(false);
       const id = btn.dataset.id;
       if (!id) { clearMeridian(); return; }
       // 「经外奇穴」直接走 selectMeridian('EX')：EX 本来就是经脉表里的一项
       selectMeridian(id);
-    });
+    };
+    menu.addEventListener('click', pick);
+    if (immMenu) immMenu.addEventListener('click', pick);
     // 点面板外 / Esc 关闭；滚动侧栏时也收起，避免面板悬在半空
     document.addEventListener('click', e => {
       if (isOpen() && !e.target.closest('#m-picker')) closeMenu();
+      if (immMenuOpen() && !e.target.closest('#imm-menu') && !e.target.closest('#btn-imm-meridian')) setImmMenu(false);
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && isOpen()) { closeMenu(); trigger.focus(); }
+      if (e.key !== 'Escape') return;
+      if (isOpen()) { closeMenu(); trigger.focus(); }
+      // 全屏下拉打开时，Esc 只收面板；阻止后面的 Esc 处理顺带退出全屏
+      if (immMenuOpen()) { setImmMenu(false); e.stopImmediatePropagation(); }
     });
     const list = document.getElementById('meridian-list');
     if (list) list.addEventListener('scroll', closeMenu, { passive: true });
+    const tb = document.querySelector('.stage-toolbar');
+    if (tb) tb.addEventListener('scroll', () => setImmMenu(false), { passive: true });
+    window.addEventListener('resize', () => { if (immMenuOpen()) positionImmMenu(); });
 
     const clr = document.getElementById('m-picker-clear');
     if (clr) clr.addEventListener('click', e => { e.stopPropagation(); closeMenu(); clearMeridian(); });
@@ -2521,10 +2672,13 @@
       else picker.style.removeProperty('--mc');
     }
     if (menu) {
-      menu.querySelectorAll('.m-opt').forEach(b => {
-        const on = m ? b.dataset.id === m.id : b.dataset.id === '';
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      [menu, document.getElementById('imm-menu')].forEach(mm => {
+        if (!mm) return;
+        mm.querySelectorAll('.m-opt').forEach(b => {
+          const on = m ? b.dataset.id === m.id : b.dataset.id === '';
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
       });
     }
     const clr = document.getElementById('m-picker-clear');
@@ -2567,7 +2721,9 @@
         setLayerOpen(false);
       });
       document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') setLayerOpen(false);
+        if (e.key !== 'Escape') return;
+        if (immMenuOpen()) { setImmMenu(false); return; }
+        setLayerOpen(false);
       });
     }
 
@@ -2590,6 +2746,11 @@
         const app = document.querySelector('.app');
         setImmersive(app ? !app.classList.contains('immersive') : true);
       });
+    }
+    // 全屏工具条上的「经脉」：在按钮下方展开与侧栏一致的下拉面板；点外部 / 选项收起
+    const immSideBtn = document.getElementById('btn-imm-meridian');
+    if (immSideBtn) {
+      immSideBtn.addEventListener('click', () => setImmMenu(!immMenuOpen()));
     }
     document.getElementById('btn-reset').addEventListener('click', () => {
       applyView('front');

@@ -59,15 +59,35 @@
         <svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M9.5 20v-6h5v6"/></svg>
         <span>今日</span>
       </button>
-      <button id="btn-reset" class="btn btn-ghost" title="复位视角">
-        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
-        <span>复位</span>
+      <button id="btn-settings" class="btn btn-ghost" data-act="open-settings" title="设置">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.88 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.88.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.88V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03Z"/></svg>
+        <span>设置</span>
       </button>
     </div>
   </header>
 
   <!-- ========== 左侧：经脉列表 ========== -->
   <aside class="sidebar">
+    <!-- 知识板块：与十四经脉同属学习入口，放在侧栏最上方，不占 3D 画布 -->
+    <nav class="kn-row" id="kn-row" aria-label="知识板块">
+      <button class="kn-card pulse" data-kn="pulse" type="button">
+        <span class="kn-ico pulse">脉</span>
+        <span class="kn-txt"><b>脉诊</b><em>寸关尺 · 28 脉</em></span>
+      </button>
+      <button class="kn-card classics" data-kn="classics" type="button">
+        <span class="kn-ico classics">经</span>
+        <span class="kn-txt"><b>经典</b><em>内经 · 伤寒</em></span>
+      </button>
+      <button class="kn-card wuxing" data-kn="wuxing" type="button">
+        <span class="kn-ico wuxing">行</span>
+        <span class="kn-txt"><b>五行</b><em>流注 · 开穴</em></span>
+      </button>
+      <button class="kn-card shiliao" data-kn="shiliao" type="button">
+        <span class="kn-ico shiliao">食</span>
+        <span class="kn-txt"><b>食疗</b><em>四季 · 做法</em></span>
+      </button>
+    </nav>
+
     <div class="panel-head">
       <span class="panel-title" id="meridian-label">十四经脉</span>
       <span class="panel-sub" id="meridian-count">14 经 + 2 奇穴</span>
@@ -102,32 +122,18 @@
         <span>解剖模型</span>
       </div>
     </div>
-    <div class="attribution">定位参照 GB/T 12346-2021 · 坐标：Acu361（CC BY-SA 4.0）· 人体：Z-Anatomy</div>
   </aside>
 
   <!-- ========== 中间：3D 画布 ========== -->
   <main class="stage">
-    <!-- 知识板块常驻入口：不再藏在顶栏下拉里 -->
-    <nav class="kn-row" id="kn-row" aria-label="知识板块">
-      <button class="kn-card pulse" data-kn="pulse" type="button">
-        <span class="kn-ico pulse">脉</span>
-        <span class="kn-txt"><b>脉诊</b><em>寸关尺 · 28 脉</em></span>
-      </button>
-      <button class="kn-card classics" data-kn="classics" type="button">
-        <span class="kn-ico classics">经</span>
-        <span class="kn-txt"><b>经典</b><em>内经 · 伤寒</em></span>
-      </button>
-      <button class="kn-card wuxing" data-kn="wuxing" type="button">
-        <span class="kn-ico wuxing">行</span>
-        <span class="kn-txt"><b>五行</b><em>流注 · 开穴</em></span>
-      </button>
-      <button class="kn-card shiliao" data-kn="shiliao" type="button">
-        <span class="kn-ico shiliao">食</span>
-        <span class="kn-txt"><b>食疗</b><em>四季 · 做法</em></span>
-      </button>
-    </nav>
-
+    <!-- 全屏经脉下拉：与侧栏「十四经脉」下拉同一套紧凑行样式，浮在工具条按钮下方 -->
+    <div class="m-menu imm-m-menu" id="imm-menu" role="listbox" aria-labelledby="meridian-label" hidden></div>
     <div class="stage-toolbar">
+      <button class="tool imm-meridian-btn" id="btn-imm-meridian" type="button"
+              aria-haspopup="listbox" aria-controls="imm-menu" aria-expanded="false" title="全屏时打开十四经脉">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>经脉</span>
+      </button>
       <div class="seg-tabs" id="view-tabs">
         <button class="seg active" data-view="front">正面</button>
         <button class="seg" data-view="back">背面</button>
@@ -179,10 +185,16 @@
         <div class="layer-sep" aria-hidden="true"></div>
         <button class="tool" id="btn-reflex" type="button" title="足底反射区：五脏六腑的足底示意区（传统养生参考，非经穴标准）">足底</button>
       </div>
-      <button class="tool immersive-btn" id="btn-immersive" title="全屏查看人体" aria-pressed="false">
-        <svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
-        <span class="imm-label">全屏</span>
-      </button>
+      <div class="view-actions">
+        <button class="tool view-reset" id="btn-reset" type="button" title="复位视角与详情">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
+          <span>复位</span>
+        </button>
+        <button class="tool immersive-btn" id="btn-immersive" title="全屏查看人体" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
+          <span class="imm-label">全屏</span>
+        </button>
+      </div>
       <div class="hint" id="hint">左键拖动旋转 · 滚轮缩放 · 右键平移 · 点击穴位查看详情</div>
       <div class="sole-note" id="sole-note" hidden>足底反射区示意 · 圆点=小区域 · 金环=涌泉 KI1（GB/T 12346-2021）· 非经穴标准</div>
       <div class="locate-toast" id="locate-toast" hidden></div>
@@ -311,6 +323,9 @@
     </div>
   </aside>
 
+  <!-- 来源署名：放页面最下面，不占图谱上方的空间；完整许可见「设置 → 关于与来源」 -->
+  <footer class="attribution-bar"><span class="nowrap">定位参照 GB/T 12346-2021</span> · <span class="nowrap">坐标：Acu361（CC BY-SA 4.0）</span> · <span class="nowrap">人体：Z-Anatomy</span></footer>
+
 </div>
 
 <!-- ========== 五行 · 运气 ========== -->
@@ -428,7 +443,7 @@
       <div class="pw-six">
         <div class="pw-six-head">
           <span>寸口六部 · 左右手脏腑分候 <i>传统理论</i></span>
-          <button class="pw-triple" id="pw-triple" aria-pressed="false">三部同屏</button>
+          <button class="pw-triple" id="pw-triple" aria-pressed="false"><svg class="pw-triple-ico" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="4.2" height="4.2" rx="1.2"/><rect x="6.8" y="1" width="4.2" height="4.2" rx="1.2"/><rect x="1" y="6.8" width="4.2" height="4.2" rx="1.2"/><rect x="6.8" y="6.8" width="4.2" height="4.2" rx="1.2"/></svg><span>三部同屏</span></button>
         </div>
         <div class="pw-six-grid" id="pw-six-grid"></div>
         <div class="pw-six-edit" id="pw-six-edit"></div>
@@ -578,6 +593,10 @@
       </div>
     </div>
     <div class="shell-head-actions">
+      <button class="btn btn-ghost" id="shell-settings" data-act="open-settings" title="设置">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.88 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.88.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.88V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03Z"/></svg>
+        <span>设置</span>
+      </button>
       <button class="btn btn-ghost" id="shell-goto-atlas" title="返回 3D 图谱">
         <svg viewBox="0 0 24 24"><path d="M12 3v18M5 8l7-5 7 5v13H5z"/></svg>
         <span>图谱</span>
@@ -606,11 +625,17 @@
     <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h8M8 11h6"/></svg>
     <span>课程</span>
   </button>
-  <button class="shell-nav-btn" data-shell-tab="settings">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
-    <span>设置</span>
-  </button>
 </nav>
+
+<!-- 设置弹层：顶栏 / 首页标题栏的齿轮打开，不再占用底部 Tab -->
+<div class="wx-modal settings-modal" id="settings-modal" hidden>
+  <div class="wx-card settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="kn-bar">
+      <div class="kn-path"><span>循经识穴</span><i>›</i><b id="settings-title" class="kn-current">设置</b></div>
+      <button class="kn-back" id="settings-close" type="button" data-act="close-settings" title="关闭设置">✕</button>
+    </div>
+    <div class="settings-scroll" id="settings-mount"></div>
+  </div>
 </div>
 
 <!-- 首次启动隐私同意：同意前不初始化 3D、不申请通知权限 -->
