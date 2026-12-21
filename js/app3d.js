@@ -1098,9 +1098,11 @@
       arr.forEach(line => {
         if (!line || !line.points || line.points.length < 2) return;
         const vecs = line.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
-        const curve = new THREE.CatmullRomCurve3(vecs, false, 'catmullrom', 0.2);
+        // 向心（centripetal）参数化：头部胆经「之」字折返处不会像 catmullrom 那样切角、鼓包，
+        // 线能贴着穴位点走；半径收细到 1.7mm，避免耳周/颞部多条线糊成一团看不出对齐。
+        const curve = new THREE.CatmullRomCurve3(vecs, false, 'centripetal', 0.5);
 
-        const tubeGeo = new THREE.TubeGeometry(curve, clamp(vecs.length, 40, 500), 3.2, 6, false);
+        const tubeGeo = new THREE.TubeGeometry(curve, clamp(vecs.length, 40, 500), 1.7, 8, false);
         const lineMesh = new THREE.Mesh(tubeGeo, new THREE.MeshBasicMaterial({
           color: m.color, transparent: true, opacity: 0.95
         }));
