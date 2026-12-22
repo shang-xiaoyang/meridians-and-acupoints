@@ -48,3 +48,6 @@ __pycache__/
 # 皮肤修复过程中的截图 / QA 快照 / 中间模型（不入库）
 tools/_*
 tools/*.glb
+
+# Windows 绿色版可执行文件（cloudflared.exe 等）放本机 .tools/，不入库
+*.exe
